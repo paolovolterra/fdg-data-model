@@ -22,6 +22,14 @@ Tempo di esecuzione: < 30 secondi su 4,5M righe.
 | `OUT/fdg_cube.parquet` | Cubo analitico (475k righe, ~5 MB) |
 | `index.qmd` / `index.html` | Documentazione metodologica |
 
+## Render QMD
+
+Il kernel `studibase` non è visibile al Quarto di sistema — usare sempre:
+
+```bash
+QUARTO_PYTHON=/home/papo/miniconda3/envs/studibase/bin/python3 quarto render index.qmd --to html
+```
+
 ## Schema cubo
 
 **Dimensioni**: anno · trimestre · regione · div2 · intervento · processo · ng

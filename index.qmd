@@ -9,10 +9,15 @@ lang: it
 keywords: [Fondo di Garanzia, PMI, data model, OLAP, ATECO, parquet, DuckDB, fdgq]
 abstract: |
   Il Fondo di Garanzia per le PMI pubblica i microdati delle operazioni garantite
-  in formato CSV. Il documento descrive l'intero stack di trasformazione: dal CSV grezzo
-  ai parquet compressi, dalla CLI interattiva `fdgq` al cubo analitico aggregato.
-  Sono documentate le scelte di modellazione, le anomalie nei dati, il trattamento
-  del codice fiscale (GDPR) e la classificazione della natura giuridica.
+  come open data: 14 colonne, un file per mese, dal 2012 a oggi. I file sono già
+  essenziali — il problema è la scala: 100+ file, 4,5 milioni di righe, oltre 3 GB
+  di testo non interrogabile interattivamente. A questo si aggiunge un mismatch di
+  granularità: il CSV è atomico (una riga = una pratica), ma le domande di business
+  intelligence sono sempre aggregate. Il documento mostra come costruire un data model
+  OLAP su questi dati — CSV → parquet (191 MB) → cubo analitico (5 MB) — con
+  riduzioni di latenza da minuti a millisecondi. Sono trattati lo stack di
+  trasformazione, le scelte di modellazione, le anomalie nei dati e il trattamento
+  del codice fiscale (GDPR).
 format:
   html:
     toc: true
@@ -32,7 +37,7 @@ format:
     fig-width: 8
     fig-height: 4.5
 bibliography: references.bib
-jupyter: python3
+jupyter: studibase
 execute:
   echo: true
   warning: false
@@ -45,17 +50,26 @@ Il **Fondo di Garanzia per le PMI** (FdG), gestito da Mediocredito Centrale per 
 
 ### Struttura del CSV originale
 
-I file originali sono distribuiti in formato **CSV con separatore `;`**. Un file tipico ha circa 50 colonne con nomi in maiuscolo e underscore, molte di natura operativa o gestionale interna a MCC:
+I file sono pubblicati come **open data** sul portale del Fondo di Garanzia, in formato **CSV con separatore `;`**. Ogni file copre un mese e contiene **14 colonne** con nomi in italiano:
 
-```
-POSIZIONE_ASM; CODICE_FISCALE; DATA_COMIT; DATA_PRESE; DATA_PROCE; DATA_STATO;
-DENOMINAZIONE_FINANZIATORE; DENOMINAZIONE_UNITA_PRODUTTIVA; DESC_STATO_PROCEDIBILITA;
-DESCRIZIONE_BREVE_PROCESS; DESCRIZIONE_SEZIONE; DESCRIZIONE_STATO_LAVORO;
-DESCRIZIONE_STATO_LAVORO_EXT; DESCRIZIONE_TIPO_GARANZIA; ID_TIPO_PROPOSTA_LIQ;
-DT_COMITAT; DT_FINE_SO; DT_RICHIES; DT_SCADENZ; DT_SOSPESO; FLAG_STARTUP; ...
-```
+| # | Colonna CSV | Campo parquet |
+|---|---|---|
+| 1 | Ragione sociale e forma giuridica dell'impresa | `impresa` |
+| 2 | Codice fiscale dell'impresa | `CF` |
+| 3 | Tipologia di intervento | `intervento` |
+| 4 | Importo massimo garantito (euro) | `garantito` |
+| 5 | Riserva / Sezione speciale | `riserva` |
+| 6 | Data di delibera di concessione della garanzia | `delibera` |
+| 7 | Importo del finanziamento | `finanziamento` |
+| 8 | Codice ATECO dell'attività dell'impresa | `ATECO` |
+| 9 | Anno di riferimento della classificazione ATECO | — (ignorato: usare `YEAR(delibera)`) |
+| 10 | Settore economico | `settore` |
+| 11 | Regione di utilizzo | `regione` |
+| 12 | Provincia (sigla) di utilizzo | `prov` |
+| 13 | Comune di utilizzo | `comune` |
+| 14 | Tipo di processo | `processo` |
 
-Le colonne rilevanti per l'analisi sono circa 14, incorporate in una struttura di 50+ campi che include stati interni del procedimento, flag operativi, codici istruttore, riferimenti CUP e comunicazioni. La maggior parte di queste informazioni non ha valore analitico e appesantisce il file.
+Il formato è già essenziale: nessuna colonna operativa interna, nessun dato ridondante. Il problema non è la struttura del singolo file, ma la **scala dell'archivio**: dal 2012 a oggi i file mensili accumulano oltre 4,5 milioni di operazioni in più di 100 file.
 
 **Dimensioni tipiche:**
 
@@ -65,7 +79,7 @@ Le colonne rilevanti per l'analisi sono circa 14, incorporate in una struttura d
 | Trimestre COVID (picco) | ~250.000 | ~130 MB |
 | **Totale corpus 2012–2026** | **~4,5 M** | **> 3 GB** |
 
-### Perché il passaggio a parquet
+### Perché il CSV non basta
 
 I file CSV presentano tre problemi strutturali per l'uso analitico:
 
@@ -83,16 +97,16 @@ Il formato **parquet** risolve tutti e tre i problemi:
 | Dimensione corpus | > 3 GB | **191 MB** (109 file) |
 | Query aggregazione | minuti | **< 1 secondo** (DuckDB) |
 
-La conversione seleziona le 14 colonne analiticamente rilevanti e le rinomina in nomi leggibili.
+La conversione rinomina le 14 colonne in nomi brevi (snake_case) adatti all'uso analitico, ignorando la colonna "Anno di riferimento ATECO" (sostituita da `YEAR(delibera)`).
 
 ---
 
 ## Lo stack: tre livelli di accesso
 
-Il corpus FdG è accessibile su tre livelli, ognuno adatto a un diverso tipo di domanda:
+Il corpus FdG richiede due trasformazioni prima di diventare utilizzabile per la BI. La prima — da CSV a parquet — risolve il problema di **scala e performance** (3 GB → 191 MB, query da minuti a secondi). La seconda — da parquet a cubo — risolve il problema di **granularità**: il CSV registra ogni pratica individualmente, ma le domande BI sono sempre aggregate; pre-aggregare porta 4,5 milioni di righe atomiche a 459mila celle, con latenze nell'ordine dei millisecondi. Il risultato è uno stack a tre livelli:
 
 ```
-CSV grezzi MCC          (50+ col, > 3 GB)
+CSV open data FdG       (14 col, > 3 GB)
         ↓  conversione parquet
 Parquet normalizz.      (14 col, 191 MB, 109 file)
         ↓  fdgq CLI         ↓  build_cube.py
@@ -102,7 +116,7 @@ CLI fdgq (query live)   Cubo analitico (aggregato)
 
 ### Livello 1 — Parquet normalizzati
 
-109 file parquet (uno per trimestre/mese), conservati in `/home/papo/notebooks/files/FdG/`. Contengono le 14 colonne selezionate dal CSV originale, con tipi corretti e nomi leggibili.
+109 file parquet (uno per trimestre/mese), conservati in `/home/papo/notebooks/files/FdG/`. Contengono le 14 colonne del CSV open data rinominate in snake_case, con tipi corretti (date, float, varchar).
 
 | Campo | Tipo | Contenuto |
 |---|---|---|
@@ -143,7 +157,7 @@ Le dimensioni disponibili in `fdgq` includono la **natura giuridica** (`ng`), il
 
 ### Livello 3 — Cubo analitico (`fdg_cube.parquet`)
 
-Il cubo pre-aggrega 4,18 milioni di operazioni in 459.137 celle, riducendo il file a **4,85 MB**. È il livello adatto per dashboard BI, report parametrici e visualizzazioni.
+Il cubo pre-aggrega 4,18 milioni di operazioni in 459.137 celle, riducendo il file a **4,85 MB**. Il vantaggio non è solo la dimensione: la granularità del cubo corrisponde esattamente alla granularità delle domande BI tipiche — nessuna riga "sprecata" in aggregazioni al momento della query. È il livello adatto per dashboard BI, report parametrici e visualizzazioni.
 
 ---
 
