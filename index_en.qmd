@@ -1,0 +1,587 @@
+---
+title: "Data Model for the Italian SME Guarantee Fund"
+subtitle: "From raw CSV to analytical cube: architecture, design choices, and usage"
+author:
+  - name: "Paolo Volterra"
+    orcid: "0009-0004-2229-7519"
+date: "2026-06-18"
+updated: "2026-06-18"
+doi: "10.5281/zenodo.20751632"
+lang: en
+keywords: [Fondo di Garanzia, SME guarantee, data model, OLAP, ATECO, parquet, DuckDB, Italy]
+abstract: |
+  The Italian SME Guarantee Fund (Fondo di Garanzia per le PMI) publishes
+  microdata on guaranteed transactions as open data: 14 columns, one file per
+  month, from 2012 to the present. The files are already minimal — the problem
+  is scale: 100+ files, 4.5 million rows, over 3 GB of text not interactively
+  queryable. There is also a granularity mismatch: the CSV is atomic (one row =
+  one transaction), but business intelligence questions are always aggregate.
+  This document shows how to build an OLAP data model on these data —
+  CSV → Parquet (191 MB) → analytical cube (5 MB) — with latency reductions
+  from minutes to milliseconds. The transformation stack, modelling choices,
+  data anomalies, and fiscal-code (GDPR) handling are covered.
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    toc-title: "Contents"
+    number-sections: true
+    css: /home/papo/notebooks/ClaudeCode/0000/MCC.css
+    embed-resources: true
+    code-fold: true
+    code-tools: true
+    code-summary: "Code"
+    code-overflow: wrap
+    fig-width: 8
+    fig-height: 4.5
+  typst:
+    toc: true
+    number-sections: false
+    fig-width: 8
+    fig-height: 4.5
+    template-partials:
+      - ../../../0000/typst-show.typ
+bibliography: references.bib
+jupyter: studibase
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+## The source: MCC microdata
+
+The **Italian SME Guarantee Fund** (*Fondo di Garanzia per le PMI* — FdG), administered by Mediocredito Centrale (MCC) on behalf of the Ministry of Enterprises and Made in Italy (MIMIT), periodically publishes microdata on approved guaranteed transactions. Each file covers one quarter or month and records guarantees granted to firms and self-employed professionals.
+
+### Structure of the original CSV
+
+Files are published as **open data** on the Fund's portal in **semicolon-delimited CSV** format. Each file covers one month and contains **14 columns** with Italian names:
+
+| # | CSV column | Parquet field |
+|---|---|---|
+| 1 | Company name and legal form | `impresa` |
+| 2 | Company tax code | `CF` |
+| 3 | Intervention type | `intervento` |
+| 4 | Maximum guaranteed amount (€) | `garantito` |
+| 5 | Reserve / Special section | `riserva` |
+| 6 | Guarantee approval date | `delibera` |
+| 7 | Loan amount | `finanziamento` |
+| 8 | ATECO activity code | `ATECO` |
+| 9 | ATECO classification reference year | — (ignored: use `YEAR(delibera)`) |
+| 10 | Economic sector | `settore` |
+| 11 | Region of use | `regione` |
+| 12 | Province (abbreviation) | `prov` |
+| 13 | Municipality | `comune` |
+| 14 | Process type | `processo` |
+
+The format is already minimal: no internal operational columns, no redundant data. The problem lies not in the structure of individual files but in the **scale of the archive**: from 2012 to the present, monthly files have accumulated over 4.5 million transactions across more than 100 files.
+
+**Typical sizes:**
+
+| Period | Rows | CSV size |
+|---|---|---|
+| Normal quarter | ~100,000 | ~50 MB |
+| COVID quarter (peak) | ~250,000 | ~130 MB |
+| **Full corpus 2012–2026** | **~4.5 M** | **> 3 GB** |
+
+### Why CSV is not enough
+
+CSV files present three structural problems for analytical use:
+
+1. **Size**: over 3 GB total — not loadable into RAM on a standard laptop without sampling.
+2. **Speed**: every query requires a full scan and line-by-line text parsing. On 4.5 million rows spread across 100+ files, a simple aggregation by region takes minutes.
+3. **No types**: in CSV everything is text. Dates, amounts, and ATECO codes must be converted at every read, with the risk of silent errors.
+
+**Parquet** solves all three:
+
+| Property | CSV | Parquet |
+|---|---|---|
+| Compression | none | columnar + snappy (~8–10×) |
+| Types | string | native (dates, float, varchar) |
+| Partial reads | no — full scan | yes — columns and row groups |
+| Corpus size | > 3 GB | **191 MB** (109 files) |
+| Aggregation query | minutes | **< 1 second** (DuckDB) |
+
+The conversion renames the 14 columns to short snake_case names suitable for analytical use, dropping the "ATECO reference year" column (replaced by `YEAR(delibera)`).
+
+---
+
+## The stack: three access layers
+
+The FdG corpus requires two transformations before it becomes usable for BI. The first — CSV to Parquet — solves the **scale and performance** problem (3 GB → 191 MB, queries from minutes to seconds). The second — Parquet to cube — solves the **granularity** problem: the CSV records each transaction individually, but BI questions are always aggregate; pre-aggregation compresses 4.45 million atomic rows into 475,000 cells, with millisecond latencies. The result is a three-layer stack:
+
+```
+FdG open-data CSV       (14 col, > 3 GB)
+        ↓  parquet conversion
+Normalised Parquet      (14 col, 191 MB, 109 files)
+        ↓  fdgq CLI         ↓  build_cube.py
+fdgq CLI (live query)   Analytical cube (aggregated)
+  for ad-hoc queries      for BI and dashboards
+```
+
+### Layer 1 — Normalised Parquet
+
+109 Parquet files (one per quarter/month), stored in `/home/papo/notebooks/files/FdG/`. They contain the 14 CSV columns renamed to snake_case with correct types (dates, float, varchar).
+
+| Field | Type | Content |
+|---|---|---|
+| `delibera` | TIMESTAMP | Guarantee approval date |
+| `garantito` | DOUBLE | Guaranteed amount (€) |
+| `finanziamento` | DOUBLE | Underlying loan amount (€) |
+| `ATECO` | VARCHAR | 6-digit activity code (`DDGGSS`) |
+| `regione`, `prov`, `comune` | VARCHAR | Firm location |
+| `intervento` | VARCHAR | Guarantee type (3 values) |
+| `processo` | VARCHAR | Evaluation procedure (20 values) |
+| `riserva` | VARCHAR | Fund section (88 values) |
+| `settore` | VARCHAR | Macro-sector (reported by intermediary) |
+| `impresa` | VARCHAR | Company name + legal form |
+| `CF` | VARCHAR | Company tax code |
+
+### Layer 2 — `fdgq` CLI
+
+`fdgq` is a deterministic bash CLI over DuckDB that queries the Parquet files in real time. It is designed for ad-hoc questions and automation pipeline integration (via `--json` output).
+
+```bash
+# Operations by legal form in 2024
+fdgq agg 2024 ng
+
+# Top 10 provinces by guaranteed amount (2023)
+fdgq rank prov 10 "EXTRACT(YEAR FROM delibera)=2023"
+
+# Monthly trend over the last 24 months
+fdgq trend month 24
+
+# Sicily vs Italy comparison (2025)
+fdgq vs-it 2025 regione "Sicilia"
+
+# JSON output for integration
+fdgq --json rank ng 10
+```
+
+Dimensions available in `fdgq` include **legal form** (`ng`), the Chamber of Commerce code extracted from the tax code (`cod_cf`), the single-letter ATECO section (`sezione`, from A-Agriculture to U-International Organisations), and the 2-digit division (`ATECO`). These dimensions are computed on the fly — they do not exist as columns in the Parquet files.
+
+### Layer 3 — Analytical cube (`fdg_cube.parquet`)
+
+The cube pre-aggregates 4.45 million transactions into 475,516 cells, reducing the file to **5.1 MB**. The advantage is not only size: the cube's granularity matches exactly the granularity of typical BI questions — no "wasted" rows during query-time aggregation. It is the right layer for BI dashboards, parametric reports, and visualisations.
+
+---
+
+## The data model: cube structure
+
+### Concept
+
+```
+Raw data:  4,450,355 rows  →  each row = one approved transaction
+                ↓  GROUP BY 7 dimensions  (filter: numeric guaranteed amount)
+Cube:        475,516 rows  →  each row = one analytical cell
+```
+
+Each cube cell implicitly answers questions like: *"How many SRLs in retail trade (div=47), in Lombardy, with a Direct Guarantee, via the Simplified procedure, in Q3 2024?"*
+
+### Dimensions
+
+| Dimension | Derivation | Unique values |
+|---|---|---|
+| `anno` | `YEAR(delibera)` | 14 (2012–2026) |
+| `trimestre` | `QUARTER(delibera)` | 4 |
+| `regione` | direct column | 22 |
+| `div2` | `LEFT(ATECO, 2)` | 87 |
+| `intervento` | direct column | 3 |
+| `processo` | direct column | 20 |
+| `ng` | CASE on normalised `impresa` | 18 |
+
+**Theoretical cells**: 14 × 4 × 22 × 87 × 3 × 20 × 18 ≈ 115 million.
+**Effective cells**: **475,516** — sparsity ~99.6%, normal for territorial/sectoral data.
+
+### Legal form (`ng`)
+
+Legal form is extracted from the `impresa` field, which in the dataset contains the company name followed by its legal form after a comma (e.g. `"FLORA S.R.L., Soc a responsabilità limitata"`). The normalisation logic — identical to that used by `fdgq` — applies UPPER, accent/apostrophe removal, then exact matching on 18 canonical categories:
+
+| Code | Legal form | Share |
+|---|---|---|
+| `SRL` | Limited liability company (*Soc. a r.l.*) | ~45% |
+| `IMPRESA IND.` | Sole trader / natural person | ~26% |
+| `SNC` | General partnership | ~9% |
+| `SAS` | Limited partnership | ~7% |
+| `SPA` | Joint-stock company | ~2.5% |
+| `COOP` | Cooperatives (various forms) | ~1.4% |
+| `SRLS` | Simplified SRL | — |
+| `PROFESSIONISTA` | Professional practices | — |
+| `CONSORZIO`, `RETE`, `STP`, `ENTE`, `ENTE PUB.`, `ESTERO`, `ALTRO` | — | — |
+
+### Measures
+
+| Measure | Aggregation | Unit |
+|---|---|---|
+| `n_operazioni` | COUNT(*) | number of transactions |
+| `n_imprese` | COUNT(DISTINCT CF) | distinct firms |
+| `garantito_mln` | SUM(garantito) / 1,000,000 | millions € |
+| `finanziamento_mln` | SUM(finanziamento) / 1,000,000 | millions € |
+| `importo_medio` | AVG(garantito) | € |
+| `copertura_media` | AVG(garantito / finanziamento) | ratio 0–1 |
+
+The `n_imprese` measure (distinct firms) accompanies `n_operazioni` because the same firm may hold multiple guaranteed transactions: the average is 2.5 transactions per firm across the full corpus.
+
+### Tax code: use and GDPR protection
+
+The tax code (`CF`) is present in the raw Parquet files and is used for two purposes in the data model:
+
+1. **Distinct firm count**: `COUNT(DISTINCT CF)` → `n_imprese` measure
+2. **Entity-type identification**: 11-digit numeric CF = legal entity; 16-character alphanumeric CF = natural person (sole trader, professional)
+
+In the aggregated cube **the tax code never appears as an exposed column**. 16-character codes are personal data (GDPR) referencing natural persons; their disappearance through aggregation makes the cube freely shareable without data-protection obligations.
+
+In `fdgq`, the `cod_cf` dimension extracts digits 8–10 of a corporate tax code (Chamber of Commerce province code) or digits 12–15 of a personal tax code (birth municipality in Belfiore code) — never the full tax code.
+
+---
+
+## Methodological choices
+
+### `div2` instead of `settore`
+
+The `settore` field (5 values: Commerce, Industry, Services, Agriculture) is filled in by the reporting intermediary, not derived automatically from the ATECO code. The same ATECO code can therefore appear assigned to different sectors depending on the bank or credit guarantee institution. For this reason `div2 = LEFT(ATECO, 2)` — the 2-digit ATECO division — is used instead: it is deterministic and consistent.
+
+### Year from `delibera`, not from the `anno` field
+
+The `anno` field in the Parquet files contains anomalous values not consistent with the approval year (e.g. 1991, 2002, 2025 on a small number of records). The year is always derived from `YEAR(delibera)`.
+
+---
+
+## Data anomalies
+
+### `copertura_media` > 1
+
+Guarantee coverage cannot exceed 100% of the loan. Some cells show `copertura_media` > 1, with extreme values up to 2,857. Probable causes are imputation errors in the `finanziamento` column (zero or near-zero values in the raw data). For analyses requiring this measure, filter `copertura_media <= 1.0`.
+
+### COVID peak Q2 2020
+
+The cells with the highest number of transactions are concentrated in Q2 2020 (April–June), as a result of **Legislative Decree 23/2020 (Liquidity Decree)**, which suspended creditworthiness assessment requirements and opened the 100% Direct Guarantee to all SMEs. The signal is unmistakable: Lombardy, Campania, Puglia, Lazio in retail trade (div=47) and food services (div=56). The analysis of emergency guarantees in the 2020–2022 period is discussed in detail in @AZWLF9VA.
+
+---
+
+## Using the cube
+
+The cube is distributed as `OUT/fdg_cube.parquet` (5.0 MB).
+
+### Loading
+
+```python
+import pandas as pd
+
+cubo = pd.read_parquet("OUT/fdg_cube.parquet")
+print(cubo.shape)   # (475516, 13)
+print(cubo.columns.tolist())
+# ['anno','trimestre','regione','div2','intervento','processo','ng',
+#  'n_operazioni','n_imprese','garantito_mln','finanziamento_mln',
+#  'importo_medio','copertura_media']
+```
+
+### Queries with DuckDB
+
+```python
+import duckdb
+
+# Operations and guaranteed amount by region in 2024
+duckdb.query("""
+    SELECT regione,
+           SUM(n_operazioni)            AS operazioni,
+           SUM(n_imprese)               AS imprese,
+           ROUND(SUM(garantito_mln), 1) AS garantito_mln
+    FROM 'OUT/fdg_cube.parquet'
+    WHERE anno = 2024
+    GROUP BY regione
+    ORDER BY garantito_mln DESC
+""").df()
+```
+
+```python
+# Legal form: share of guaranteed amount and operations (2020–2024)
+duckdb.query("""
+    SELECT ng,
+           SUM(n_operazioni)            AS operazioni,
+           ROUND(SUM(garantito_mln), 1) AS garantito_mln,
+           ROUND(AVG(importo_medio))    AS avg_guarantee_eur
+    FROM 'OUT/fdg_cube.parquet'
+    WHERE anno BETWEEN 2020 AND 2024
+    GROUP BY ng
+    ORDER BY garantito_mln DESC
+""").df()
+```
+
+```python
+# Quarterly trend of total guaranteed amount
+duckdb.query("""
+    SELECT anno, trimestre,
+           SUM(n_operazioni)            AS operazioni,
+           ROUND(SUM(garantito_mln), 1) AS garantito_mln
+    FROM 'OUT/fdg_cube.parquet'
+    GROUP BY 1, 2
+    ORDER BY 1, 2
+""").df()
+```
+
+```python
+# Top-10 ATECO divisions by guaranteed amount, SRLs only (2023)
+duckdb.query("""
+    SELECT div2,
+           SUM(n_operazioni)            AS operazioni,
+           ROUND(SUM(garantito_mln), 1) AS garantito_mln
+    FROM 'OUT/fdg_cube.parquet'
+    WHERE anno = 2023 AND ng = 'SRL'
+    GROUP BY div2
+    ORDER BY garantito_mln DESC
+    LIMIT 10
+""").df()
+```
+
+### Common filters
+
+```python
+# Microcredit only
+micro = cubo[cubo['processo'] == 'Microcredito']
+
+# Southern Italy only
+south = ['Campania','Puglia','Calabria','Sicilia','Basilicata',
+         'Molise','Sardegna','Abruzzo']
+cubo_sud = cubo[cubo['regione'].isin(south)]
+
+# Natural persons only (sole traders + professionals)
+natural = cubo[cubo['ng'].isin(['IMPRESA IND.', 'PROFESSIONISTA'])]
+
+# Exclude cells with anomalous coverage
+cubo_clean = cubo[cubo['copertura_media'] <= 1.0]
+```
+
+### On-the-fly derived variables
+
+Three useful categorisations computable after loading, without increasing cube dimensions.
+
+**Guarantee-amount bracket** — based on p50 (€25k) and FdG regulatory thresholds:
+
+```python
+import pandas as pd
+
+cubo['fascia_garantito'] = pd.cut(
+    cubo['importo_medio'],
+    bins=[0, 25_000, 100_000, 500_000, 1_500_000, float('inf')],
+    labels=['Micro (≤25k)', 'Small (25–100k)', 'Medium (100–500k)',
+            'Large (500k–1.5M)', 'Very large (>1.5M)']
+)
+```
+
+| Bracket | Range | % of operations | Reference |
+|---|---|---|---|
+| Micro | ≤ €25,000 | ~50% | p50; historical Microcredit threshold |
+| Small | €25,001–100,000 | ~25% | p50–p75 |
+| Medium | €100,001–500,000 | ~20% | p75–p95 |
+| Large | €500,001–1,500,000 | ~4% | p95–p99 |
+| Very large | > €1,500,000 | ~1% | above p99 |
+
+**Loan-amount bracket** — same structure, proportionally shifted (p50 at €30k):
+
+```python
+cubo['fascia_finanziamento'] = pd.cut(
+    cubo['finanziamento_mln'] * 1e6 / cubo['n_operazioni'],
+    bins=[0, 30_000, 100_000, 500_000, 1_500_000, float('inf')],
+    labels=['Micro (≤30k)', 'Small (30–100k)', 'Medium (100–500k)',
+            'Large (500k–1.5M)', 'Very large (>1.5M)']
+)
+```
+
+**Coverage bracket** — guarantee percentage over loan amount:
+
+```python
+cubo_c = cubo[cubo['copertura_media'] <= 1.0].copy()
+cubo_c['fascia_copertura'] = pd.cut(
+    cubo_c['copertura_media'],
+    bins=[0, 0.50, 0.80, 0.90, 1.001],
+    labels=['Low (≤50%)', 'Standard (50–80%)', 'High (80–90%)', 'Maximum (>90%)']
+)
+```
+
+| Coverage bracket | Range | Context |
+|---|---|---|
+| Low | ≤ 50% | Counter-guarantee, partial transactions |
+| Standard | 50–80% | Ordinary guarantee (80% regulatory cap) |
+| High | 80–90% | Preferential schemes, start-ups, Southern Italy |
+| Maximum | > 90% | COVID D.L. 23/2020 (100%), special sections |
+
+Example combined analysis:
+
+```python
+# Coverage distribution by intervention type (2023)
+(cubo_c[cubo_c['anno'] == 2023]
+ .assign(cov_bracket=lambda d: pd.cut(d['copertura_media'],
+     bins=[0, .50, .80, .90, 1.001],
+     labels=['≤50%','50–80%','80–90%','>90%']))
+ .groupby(['intervento','cov_bracket'])['n_operazioni']
+ .sum()
+ .unstack(fill_value=0)
+)
+```
+
+### Using the cube in Excel via Power Query
+
+The Parquet cube is directly readable in Excel 365 / 2019+ via Power Query, without intermediate conversions:
+
+```
+Data → Get Data → From File → From Parquet
+→ select fdg_cube.parquet → Load
+```
+
+The 475,516 rows load into memory in a few seconds. Standard pivot tables can then be built on the already-aggregated data — without having to handle the original 4.5 million rows.
+
+Alternatively, explicit conversion to Excel via Python:
+
+```python
+import pandas as pd
+cubo = pd.read_parquet("OUT/fdg_cube.parquet")
+cubo.to_excel("OUT/fdg_cube.xlsx", index=False)  # ~8 MB
+```
+
+The resulting `.xlsx` is heavier (8–10 MB) and pivot tables on 475k rows are slower than Parquet via Power Query. For ongoing analytical use, Power Query is the recommended choice.
+
+### Live queries with `fdgq` (raw Parquet)
+
+For questions requiring atomic granularity or dimensions not in the cube (e.g. single-letter ATECO section, municipality, `cod_cf`):
+
+```bash
+# Distribution by ATECO section (A=Agriculture, C=Manufacturing, G=Commerce…)
+fdgq rank sezione 21 "EXTRACT(YEAR FROM delibera)=2024"
+
+# Microcredit operations by municipality in Sicily
+fdgq rank comune 20 "processo='Microcredito' AND regione='Sicilia'"
+
+# JSON output for pipeline integration
+fdgq --json agg 2024 ng
+```
+
+### Updating the cube
+
+The cube is regenerated by running `build_cube.py` whenever new Parquet files are added to the source folder. Execution time on 4.5 million rows is under 30 seconds.
+
+```bash
+python build_cube.py
+```
+
+---
+
+## Descriptive statistics
+
+The corpus covers **4,450,292 approved transactions** from 2012 to 2026 (partial data for the current year), for a total of **€403.8 billion** in guarantees.
+
+### Temporal evolution
+
+The most significant event in the entire time series is the 2020 peak, triggered by **Legislative Decree 23/2020 (Liquidity Decree)**, which opened the 100% Direct Guarantee without creditworthiness assessment and introduced a streamlined procedure for SMEs. In 2020 alone, 35% of all transactions across the entire series and 26% of cumulative guaranteed amounts are concentrated. The analysis of emergency guarantees in the 2020–2022 period is discussed in detail in @AZWLF9VA.
+
+| Year | Operations | Guaranteed (Bln €) | Notes |
+|---|---:|---:|---|
+| 2012 | 34,005 | 2.4 | series starts from Q4 |
+| 2015 | 102,443 | 10.3 | structural growth |
+| 2018 | 129,394 | 13.9 | pre-COVID peak |
+| 2019 | 121,928 | 13.2 | |
+| **2020** | **1,571,514** | **104.6** | **D.L. 23/2020** |
+| 2021 | 991,537 | 66.9 | gradual normalisation |
+| 2022 | 279,743 | 42.0 | end of emergency measures |
+| 2023 | 244,269 | 36.2 | |
+| 2024 | 230,648 | 30.4 | |
+| 2025 | 247,808 | 31.9 | |
+| **2026** | **103,489** | **13.1** | **partial (data to Q2)** |
+
+### Geographic distribution
+
+The top four regions account for 45% of transactions. Southern Italy — Campania, Sicily, Puglia, Calabria, Basilicata, Molise, Sardinia, Abruzzo — accounts for 30% of transactions overall, but with an average guaranteed amount per transaction above the national average, reflecting the special sections reserved for the *Mezzogiorno*.
+
+| Region | Operations | % of total | Guaranteed (Bln €) |
+|---|---:|---:|---:|
+| Lombardy | 775,405 | 17.4% | 83.0 |
+| Veneto | 492,611 | 11.1% | 49.0 |
+| Emilia Romagna | 377,845 | 8.5% | 35.1 |
+| Tuscany | 377,244 | 8.5% | 27.5 |
+| Lazio | 375,203 | 8.4% | 32.3 |
+| Campania | 345,951 | 7.8% | 36.2 |
+
+### Legal form
+
+SRLs concentrate almost half of all transactions and two thirds of guaranteed amounts — a size effect: SRLs have a much higher average ticket than sole traders. Joint-stock companies and cooperatives, though a minority by count, have the highest average guaranteed amounts.
+
+| Legal form | Operations | % ops | Guaranteed (Mln €) | % guar. |
+|---|---:|---:|---:|---:|
+| SRL | 2,069,838 | 46.5% | 271,031 | 67.1% |
+| Sole trader | 1,240,798 | 27.9% | 30,661 | 7.6% |
+| SNC | 401,112 | 9.0% | 17,872 | 4.4% |
+| SAS | 304,706 | 6.8% | 14,415 | 3.6% |
+| SRLS | 148,682 | 3.3% | 5,600 | 1.4% |
+| SPA | 111,595 | 2.5% | 48,715 | 12.1% |
+| Cooperative | 78,057 | 1.8% | 9,202 | 2.3% |
+| Professional | 45,456 | 1.0% | 1,293 | 0.3% |
+
+### Intervention type
+
+99.9% of guaranteed volume passes through the **Direct Guarantee** — MCC guarantees the transaction directly towards the bank. Counter-guarantee (12.6% by count) covers transactions already guaranteed by a credit guarantee institution (*Confidi*), on which the Fund provides a second-level guarantee.
+
+| Intervention | Operations | % | Guaranteed (Bln €) |
+|---|---:|---:|---:|
+| Direct Guarantee | 3,887,323 | 87.3% | 374.7 |
+| Counter-guarantee | 562,169 | 12.6% | 29.0 |
+| Co-guarantee | 800 | < 0.1% | 0.02 |
+
+---
+
+## Summary
+
+| | Raw CSV | Parquet | Cube |
+|---|---|---|---|
+| Format | CSV `;` | parquet (snappy) | parquet (zstd) |
+| Files | ~100 files | 109 files | **1 file** |
+| Rows | 4,450,355 | 4,450,355 | **475,516** |
+| Size | > 3 GB | 191 MB | **5.1 MB** |
+| Reduction factor | — | 16× | **870×** |
+| Aggregation query | minutes | < 1 s (DuckDB) | **< 50 ms** |
+| Individual data exposed | yes (CF, name) | yes | **no** |
+| Ready for BI/dashboard | no | no | **yes** |
+
+## GDPR and aggregation: impossibility of reverse engineering
+
+The aggregated cube is GDPR-safe by construction. The chosen dimensions contain no direct or indirect identifiers of individuals: it is structurally impossible to trace back to the original subject.
+
+### Why reverse engineering is impossible
+
+The cube exposes: year · quarter · region · div2 · intervention · process · legal form · aggregate measures.
+
+It never exposes: tax code, company name, municipality, transaction identifier.
+
+Even in the most granular cell with `n_operazioni = 1`, the available information is only: *"there exists an SRL in wholesale trade in Puglia, Q1 2023, via Direct Guarantee, Simplified procedure"* — no identifier, no natural or legal person traceable.
+
+### Legal basis
+
+**GDPR Reg. EU 2016/679, Recital 26:**
+
+> "The principles of data protection should therefore not apply to anonymous information, namely information which does not relate to an identified or identifiable natural person or to personal data rendered anonymous in such a manner that the data subject is not or no longer identifiable."
+
+Aggregation into dimensional cells with suppression of identifiers falls within this definition when: (1) the original data cannot be reconstructed from the cells, and (2) the dimensions are not themselves identifiers (region + sector ≠ tax code).
+
+### Caveat: K-anonymity
+
+Cells with `n_operazioni = 1` do not violate GDPR — they do not expose the tax code — but are statistically fragile. An observer with market knowledge might infer the firm by exclusion, not from the cube, but from external context. Established practice (Istat, Eurostat) is to suppress or aggregate cells with n < 3 or n < 5 before external publication.
+
+### Operational implications
+
+The `fdg_cube.parquet` cube may be:
+
+- Shared via email, cloud, or git
+- Published as open data or attached to reports
+- Integrated into dashboards accessible to third parties
+- Used without a personal data processing declaration
+
+The raw data (source Parquet files with tax codes of natural persons and company names) remains subject to GDPR and cannot be freely distributed.
+
+---
+
+**Transparency on the use of artificial intelligence**
+
+The use of generative artificial intelligence tools is explicitly declared as part of the working process followed in drafting this document. Such tools were employed to support reading, synthesis, argumentative reorganisation, and textual revision, always within a process fully controlled by the author.
+
+Responsibility for the sources used, the analyses conducted, the verifications carried out, the interpretations proposed, and the conclusions drawn rests entirely with the author.
+
+Artificial intelligence was used as a cognitive and editorial support environment, not as a primary source, autonomous author, or substitute for critical judgement.

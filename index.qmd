@@ -3,8 +3,10 @@ title: "Data model Fondo di Garanzia per le PMI"
 subtitle: "Dal CSV grezzo al cubo analitico: architettura, scelte e utilizzo"
 author:
   - name: "Paolo Volterra"
+    orcid: "0009-0004-2229-7519"
 date: "2026-06-18"
 updated: "2026-06-18"
+doi: "10.5281/zenodo.20751632"
 lang: it
 keywords: [Fondo di Garanzia, PMI, data model, OLAP, ATECO, parquet, DuckDB, fdgq]
 abstract: |
@@ -36,6 +38,13 @@ format:
     embed-resources: true
     fig-width: 8
     fig-height: 4.5
+  typst:
+    toc: true
+    number-sections: false
+    fig-width: 8
+    fig-height: 4.5
+    template-partials:
+      - ../../../0000/typst-show.typ
 bibliography: references.bib
 jupyter: studibase
 execute:
@@ -103,7 +112,7 @@ La conversione rinomina le 14 colonne in nomi brevi (snake_case) adatti all'uso 
 
 ## Lo stack: tre livelli di accesso
 
-Il corpus FdG richiede due trasformazioni prima di diventare utilizzabile per la BI. La prima — da CSV a parquet — risolve il problema di **scala e performance** (3 GB → 191 MB, query da minuti a secondi). La seconda — da parquet a cubo — risolve il problema di **granularità**: il CSV registra ogni pratica individualmente, ma le domande BI sono sempre aggregate; pre-aggregare porta 4,5 milioni di righe atomiche a 459mila celle, con latenze nell'ordine dei millisecondi. Il risultato è uno stack a tre livelli:
+Il corpus FdG richiede due trasformazioni prima di diventare utilizzabile per la BI. La prima — da CSV a parquet — risolve il problema di **scala e performance** (3 GB → 191 MB, query da minuti a secondi). La seconda — da parquet a cubo — risolve il problema di **granularità**: il CSV registra ogni pratica individualmente, ma le domande BI sono sempre aggregate; pre-aggregare porta 4,45 milioni di righe atomiche a 475mila celle, con latenze nell'ordine dei millisecondi. Il risultato è uno stack a tre livelli:
 
 ```
 CSV open data FdG       (14 col, > 3 GB)
@@ -157,7 +166,7 @@ Le dimensioni disponibili in `fdgq` includono la **natura giuridica** (`ng`), il
 
 ### Livello 3 — Cubo analitico (`fdg_cube.parquet`)
 
-Il cubo pre-aggrega 4,18 milioni di operazioni in 459.137 celle, riducendo il file a **4,85 MB**. Il vantaggio non è solo la dimensione: la granularità del cubo corrisponde esattamente alla granularità delle domande BI tipiche — nessuna riga "sprecata" in aggregazioni al momento della query. È il livello adatto per dashboard BI, report parametrici e visualizzazioni.
+Il cubo pre-aggrega 4,45 milioni di operazioni in 475.516 celle, riducendo il file a **5,1 MB**. Il vantaggio non è solo la dimensione: la granularità del cubo corrisponde esattamente alla granularità delle domande BI tipiche — nessuna riga "sprecata" in aggregazioni al momento della query. È il livello adatto per dashboard BI, report parametrici e visualizzazioni.
 
 ---
 
@@ -166,9 +175,9 @@ Il cubo pre-aggrega 4,18 milioni di operazioni in 459.137 celle, riducendo il fi
 ### Concetto
 
 ```
-Dato grezzo:  4.180.884 righe  →  ogni riga = una pratica deliberata
-                   ↓  GROUP BY 7 dimensioni
-Cubo:           459.137 righe  →  ogni riga = una cella analitica
+Dato grezzo:  4.450.355 righe  →  ogni riga = una pratica deliberata
+                   ↓  GROUP BY 7 dimensioni  (filtro: garantito numerico)
+Cubo:           475.516 righe  →  ogni riga = una cella analitica
 ```
 
 Ogni cella del cubo risponde implicitamente a domande del tipo: *"quante SRL nel commercio al dettaglio (div=47), in Lombardia, con Garanzia Diretta, via procedura Semplificata, nel Q3 2024?"*
@@ -186,7 +195,7 @@ Ogni cella del cubo risponde implicitamente a domande del tipo: *"quante SRL nel
 | `ng` | CASE su `impresa` normalizzato | 18 |
 
 **Celle teoriche**: 14 × 4 × 22 × 87 × 3 × 20 × 18 ≈ 115 milioni.
-**Celle effettive**: **459.137** — sparsità ~99,6%, normale per dati territoriali/settoriali.
+**Celle effettive**: **475.516** — sparsità ~99,6%, normale per dati territoriali/settoriali.
 
 ### Natura giuridica (`ng`)
 
@@ -240,12 +249,6 @@ Il campo `settore` (5 valori: Commercio, Industria, Servizi, Agricoltura) è com
 
 Il campo `anno` presente nei parquet contiene valori anomali non riconducibili all'anno di delibera (es. 1991, 2002, 2025 su un numero ridotto di record). L'anno è sempre derivato da `YEAR(delibera)`.
 
-### ATECO a 5 digit → `div2 = 'ND'`
-
-Il 6,1% delle righe (269.471) ha codici ATECO in formato a 5 digit (vecchio standard, presente nei dati più datati). Invece di scartarle, sono incluse nel cubo con `div2 = 'ND'`: le dimensioni temporali, territoriali e di natura giuridica rimangono corrette, solo la classificazione settoriale è non disponibile.
-
-Questo garantisce che i totali su `n_operazioni` e `garantito_mln` — quando aggregati senza filtrare per `div2` — restituiscano il 100% del corpus. Chi vuole solo analisi settoriale filtra `WHERE div2 != 'ND'`.
-
 ---
 
 ## Anomalie nei dati
@@ -262,7 +265,7 @@ Le celle con il maggior numero di operazioni si concentrano in Q2 2020 (aprile�
 
 ## Utilizzo del cubo
 
-Il cubo è distribuito come `OUT/fdg_cube.parquet` (4,85 MB).
+Il cubo è distribuito come `OUT/fdg_cube.parquet` (5,0 MB).
 
 ### Caricamento
 
@@ -270,7 +273,7 @@ Il cubo è distribuito come `OUT/fdg_cube.parquet` (4,85 MB).
 import pandas as pd
 
 cubo = pd.read_parquet("OUT/fdg_cube.parquet")
-print(cubo.shape)   # (459137, 12)
+print(cubo.shape)   # (475516, 13)
 print(cubo.columns.tolist())
 # ['anno','trimestre','regione','div2','intervento','processo','ng',
 #  'n_operazioni','n_imprese','garantito_mln','finanziamento_mln',
@@ -429,7 +432,7 @@ Dati → Recupera dati → Da file → Da parquet
 → seleziona fdg_cube.parquet → Carica
 ```
 
-Le 475.137 righe del cubo entrano in memoria in pochi secondi. Da lì è possibile costruire pivot table normali sul dato già aggregato — senza dover gestire i 4,5 milioni di righe originali.
+Le 475.516 righe del cubo entrano in memoria in pochi secondi. Da lì è possibile costruire pivot table normali sul dato già aggregato — senza dover gestire i 4,5 milioni di righe originali.
 
 In alternativa, conversione esplicita a Excel via Python:
 
@@ -468,7 +471,7 @@ python build_cube.py
 
 ## Statistiche descrittive
 
-Il corpus copre **4.450.355 operazioni** deliberate dal 2012 al 2026 (dati parziali l'anno corrente), per un totale di **403,8 miliardi di euro** garantiti.
+Il corpus copre **4.450.292 operazioni** deliberate dal 2012 al 2026 (dati parziali per l'anno corrente), per un totale di **403,8 miliardi di euro** garantiti.
 
 ### Evoluzione temporale
 
@@ -480,12 +483,13 @@ Il dato più rilevante nell'intera serie storica è il picco del 2020, innescato
 | 2015 | 102.443 | 10,3 | crescita strutturale |
 | 2018 | 129.394 | 13,9 | picco pre-COVID |
 | 2019 | 121.928 | 13,2 | |
-| **2020** | **1.571.577** | **104,6** | **DL 23/2020** |
+| **2020** | **1.571.514** | **104,6** | **DL 23/2020** |
 | 2021 | 991.537 | 66,9 | progressiva normalizzazione |
 | 2022 | 279.743 | 42,0 | fine misure emergenziali |
 | 2023 | 244.269 | 36,2 | |
 | 2024 | 230.648 | 30,4 | |
 | 2025 | 247.808 | 31,9 | |
+| **2026** | **103.489** | **13,1** | **parziale (dati al Q2)** |
 
 ### Distribuzione geografica
 
@@ -493,12 +497,12 @@ Le prime quattro regioni coprono il 45% delle operazioni. Il Sud — Campania, S
 
 | Regione | Operazioni | % sul tot. | Garantito (Mld €) |
 |---|---:|---:|---:|
-| Lombardia | 775.418 | 17,4% | 83,0 |
-| Veneto | 492.620 | 11,1% | 49,0 |
-| Emilia Romagna | 377.852 | 8,5% | 35,1 |
-| Toscana | 377.250 | 8,5% | 27,6 |
-| Lazio | 375.211 | 8,4% | 32,3 |
-| Campania | 345.955 | 7,8% | 36,2 |
+| Lombardia | 775.405 | 17,4% | 83,0 |
+| Veneto | 492.611 | 11,1% | 49,0 |
+| Emilia Romagna | 377.845 | 8,5% | 35,1 |
+| Toscana | 377.244 | 8,5% | 27,5 |
+| Lazio | 375.203 | 8,4% | 32,3 |
+| Campania | 345.951 | 7,8% | 36,2 |
 
 ### Natura giuridica
 
@@ -506,13 +510,13 @@ Le SRL concentrano quasi la metà delle operazioni e i due terzi del garantito �
 
 | Forma giuridica | Operazioni | % op. | Garantito (Mln €) | % gar. |
 |---|---:|---:|---:|---:|
-| SRL | 2.069.871 | 46,5% | 271.031 | 67,1% |
-| Impresa individuale | 1.240.804 | 27,9% | 30.661 | 7,6% |
-| SNC | 401.113 | 9,0% | 17.872 | 4,4% |
-| SAS | 304.708 | 6,8% | 14.415 | 3,6% |
-| SRLS | 148.684 | 3,3% | 5.600 | 1,4% |
-| SPA | 111.613 | 2,5% | 48.715 | 12,1% |
-| Cooperativa | 78.058 | 1,8% | 9.202 | 2,3% |
+| SRL | 2.069.838 | 46,5% | 271.031 | 67,1% |
+| Impresa individuale | 1.240.798 | 27,9% | 30.661 | 7,6% |
+| SNC | 401.112 | 9,0% | 17.872 | 4,4% |
+| SAS | 304.706 | 6,8% | 14.415 | 3,6% |
+| SRLS | 148.682 | 3,3% | 5.600 | 1,4% |
+| SPA | 111.595 | 2,5% | 48.715 | 12,1% |
+| Cooperativa | 78.057 | 1,8% | 9.202 | 2,3% |
 | Professionista | 45.456 | 1,0% | 1.293 | 0,3% |
 
 ### Tipo di intervento
@@ -521,7 +525,7 @@ Il 99,9% del volume passa per la **Garanzia Diretta** — MCC garantisce diretta
 
 | Intervento | Operazioni | % | Garantito (Mld €) |
 |---|---:|---:|---:|
-| Garanzia Diretta | 3.887.386 | 87,4% | 374,7 |
+| Garanzia Diretta | 3.887.323 | 87,3% | 374,7 |
 | Controgaranzia | 562.169 | 12,6% | 29,0 |
 | Cogaranzia | 800 | < 0,1% | 0,02 |
 
@@ -533,8 +537,8 @@ Il 99,9% del volume passa per la **Garanzia Diretta** — MCC garantisce diretta
 |---|---|---|---|
 | Formato | CSV `;` | parquet (snappy) | parquet (zstd) |
 | File | ~100 file | 109 file | **1 file** |
-| Righe | 4.450.355 | 4.450.355 | **475.423** |
-| Dimensione | > 3 GB | 191 MB | **5,10 MB** |
+| Righe | 4.450.355 | 4.450.355 | **475.516** |
+| Dimensione | > 3 GB | 191 MB | **5,1 MB** |
 | Fattore riduzione | — | 16× | **870×** |
 | Query aggregazione | minuti | < 1 s (DuckDB) | **< 50 ms** |
 | Dati individuali esposti | sì (CF, denominazione) | sì | **no** |

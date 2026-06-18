@@ -8,8 +8,8 @@ DEST = f"{OUT}/fdg_cube.parquet"
 con = duckdb.connect()
 
 # --- conteggio base ---
-n_tot = con.execute(f"SELECT COUNT(*) FROM '{SRC}'").fetchone()[0]
-n_6   = con.execute(f"SELECT COUNT(*) FROM '{SRC}' WHERE LENGTH(ATECO)=6").fetchone()[0]
+n_tot = con.execute(f"SELECT COUNT(*) FROM read_parquet('{SRC}', union_by_name=True)").fetchone()[0]
+n_6   = con.execute(f"SELECT COUNT(*) FROM read_parquet('{SRC}', union_by_name=True) WHERE LENGTH(ATECO)=6").fetchone()[0]
 n_nd  = n_tot - n_6
 print(f"Righe totali:        {n_tot:>10,}")
 print(f"Righe ATECO 6-digit: {n_6:>10,}  ({n_6/n_tot*100:.1f}%)")
@@ -76,14 +76,16 @@ SELECT
     -- MISURE
     COUNT(*)                                           AS n_operazioni,
     COUNT(DISTINCT CF)                                 AS n_imprese,
-    ROUND(SUM(garantito)    / 1e6, 3)                  AS garantito_mln,
-    ROUND(SUM(finanziamento)/ 1e6, 3)                  AS finanziamento_mln,
-    ROUND(AVG(garantito),         0)                   AS importo_medio,
-    ROUND(AVG(garantito / NULLIF(finanziamento,0)), 4) AS copertura_media
+    ROUND(SUM(TRY_CAST(garantito AS DOUBLE))    / 1e6, 3)                   AS garantito_mln,
+    ROUND(SUM(TRY_CAST(finanziamento AS DOUBLE))/ 1e6, 3)                   AS finanziamento_mln,
+    ROUND(AVG(TRY_CAST(garantito AS DOUBLE)),          0)                   AS importo_medio,
+    ROUND(AVG(TRY_CAST(garantito AS DOUBLE) /
+              NULLIF(TRY_CAST(finanziamento AS DOUBLE),0)), 4)               AS copertura_media
 
-FROM '{SRC}'
+FROM read_parquet('{SRC}', union_by_name=True)
 WHERE delibera     IS NOT NULL
   AND regione      IS NOT NULL
+  AND TRY_CAST(garantito AS DOUBLE) IS NOT NULL
 GROUP BY 1,2,3,4,5,6,7
 ORDER BY 1,2,3,4,5,6,7
 """).df()

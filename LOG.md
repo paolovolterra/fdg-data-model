@@ -1,4 +1,13 @@
-## 2026-06-18
+## 2026-06-18 (sessione 2)
+
+- Completata correzione keyword Zenodo per tutte e 6 le pubblicazioni (20342445 e 20082460 — inferite da descrizione)
+- Creato `index_en.qmd`: traduzione integrale in inglese dell'intera documentazione metodologica
+- Renderizzato `index_en.pdf` (402 KB) via typst
+- Pubblicato Zenodo v3 (DOI: 10.5281/zenodo.20751840) con aggiunta di `index_en.pdf` ai file di v2
+- Metadati Zenodo tradotti in inglese per tutti i record: 20751840, 20751632, 20751284, 20632087, 20342445 (skip: 20351462, 20082460, 20254152 già in EN o misti)
+- 20254152: titolo/descrizione tradotti in EN + keyword splittate da stringa semicolonata in lista separata
+
+## 2026-06-18 (sessione 1)
 
 - Avvio progetto: definizione scope (solo cubo, parquet gestiti altrove)
 - Esplorazione struttura parquet FdG: 14 colonne, 4.45M righe, 109 file

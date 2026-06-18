@@ -20,7 +20,8 @@ Tempo di esecuzione: < 30 secondi su 4,5M righe.
 | File | Descrizione |
 |---|---|
 | `OUT/fdg_cube.parquet` | Cubo analitico (475k righe, ~5 MB) |
-| `index.qmd` / `index.html` | Documentazione metodologica |
+| `index.qmd` / `index.html` / `index.pdf` | Documentazione metodologica (IT) |
+| `index_en.qmd` / `index_en.pdf` | Documentazione metodologica (EN) |
 
 ## Render QMD
 
@@ -28,7 +29,18 @@ Il kernel `studibase` non è visibile al Quarto di sistema — usare sempre:
 
 ```bash
 QUARTO_PYTHON=/home/papo/miniconda3/envs/studibase/bin/python3 quarto render index.qmd --to html
+QUARTO_PYTHON=/home/papo/miniconda3/envs/studibase/bin/python3 quarto render index_en.qmd --to typst
 ```
+
+## Zenodo
+
+| Versione | DOI | Contenuto |
+|---|---|---|
+| v1 | 10.5281/zenodo.20751284 | deprecata (garantito errato) |
+| v2 | 10.5281/zenodo.20751632 | IT PDF + cube + build_cube.py |
+| **v3** | **10.5281/zenodo.20751840** | **v2 + index_en.pdf (EN translation)** |
+
+Il DOI canonico che punta alla versione più recente è `10.5281/zenodo.20751840`.
 
 ## Schema cubo
 
@@ -37,7 +49,8 @@ QUARTO_PYTHON=/home/papo/miniconda3/envs/studibase/bin/python3 quarto render ind
 
 ## Note metodologiche chiave
 
-- `div2 = LEFT(ATECO,2)` se ATECO è 6 digit, altrimenti `'ND'` (6.1% delle righe — incluse, non scartate)
+- `div2 = LEFT(ATECO,2)` — codici ATECO a 6 digit
+- `fix_parquet_shift.py` — ripara 3 parquet con colonne shiftate (2012-4, 2017-3, 2020-M10): CSV a 15 col parsati con schema 14-col, colonna `impresa` persa. Fix: re-download + re-parse con COLS_15
 - `ng` (natura giuridica): estratta da campo `impresa`, stessa logica di `fdgq` — 18 categorie canoniche
 - `n_imprese = COUNT(DISTINCT CF)` — il CF non compare mai come colonna esposta (GDPR)
 - Campo `settore` raw ignorato: incoerente con ATECO, compilato dall'intermediario
