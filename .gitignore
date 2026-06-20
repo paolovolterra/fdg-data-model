@@ -12,3 +12,5 @@ OUT/99_memo_interno.md
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+
+.quarto/
