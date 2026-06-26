@@ -1,16 +1,11 @@
 # Output HTML (auto-generated from QMD)
-index.html
-
 # Cube (large, regenerable)
 OUT/fdg_cube.parquet
 OUT/fdg_cube.xlsx
-
 # Internal memos
 OUT/99_memo_interno.md
-
 # Python cache
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
-
 .quarto/
