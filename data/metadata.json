@@ -1,0 +1,38 @@
+{
+  "cells": 534125,
+  "operations": 4558559,
+  "dimensions": [
+    "anno",
+    "trimestre",
+    "regione",
+    "div2",
+    "intervento",
+    "processo",
+    "ng",
+    "edizione_ateco"
+  ],
+  "editions": [
+    "1991",
+    "2002",
+    "2007",
+    "2025"
+  ],
+  "sha256": "4bb3ee640d82ded63805b8a71e76338a0f7c0004ff956a9bae77b42d6bcb4d10",
+  "size_bytes": 5878095,
+  "coverage_gt1_cells": 404,
+  "data_file": "fdg_cube.parquet",
+  "source": "Mediocredito Centrale, open microdata of the Italian SME Guarantee Fund",
+  "coverage_start": "2012-06-28",
+  "coverage_end": "2026-11-27",
+  "release_date": "2026-12-04",
+  "classification_target": "ATECO 2007 / update 2022 at division level",
+  "unmapped_operations": 59345,
+  "notes": [
+    "2012 and 2026 are partial years.",
+    "edizione_ateco is the source classification edition; div2 is the harmonized target division.",
+    "Distinct firm counts and averages are not additive.",
+    "Monetary sums are rounded per cell to 0.001 million euros.",
+    "Coverage values above one are retained; causes require investigation.",
+    "Local correspondence tables were audited internally; alignment with the latest ISTAT 2026 revision remains to be checked."
+  ]
+}

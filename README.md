@@ -1,84 +1,157 @@
-# Fondo di Garanzia per le PMI — modello dati OLAP
+# Fondo di Garanzia per le PMI — cubo analitico
 
-Codice e documentazione per costruire un cubo analitico dai microdati aperti del Fondo di Garanzia per le PMI (FdG), gestito da Mediocredito Centrale.
-Il modello aggrega le operazioni per periodo, territorio, attività economica, intervento, processo di valutazione e natura giuridica.
+Un dataset aggregato per esplorare le operazioni deliberate del Fondo di Garanzia per le PMI (FdG), gestito da Mediocredito Centrale.
+Il cubo deriva dai microdati aperti MCC e consente analisi per tempo, territorio, attività economica, intervento, processo di valutazione e natura giuridica.
 
-Il dataset pubblicato e la documentazione sono disponibili su **[Zenodo — DOI 10.5281/zenodo.20751840](https://doi.org/10.5281/zenodo.20751840)**.
-Il repository contiene il codice; il cubo Parquet si scarica dal deposito Zenodo.
+**Aggiornamento GitHub del 4 dicembre 2026:** dati dal **28 giugno 2012 al 27 novembre 2026**, **4.558.559 operazioni**, **534.125 celle**, otto dimensioni e sei misure.
+Il file Parquet pesa circa **5,88 MB** e non contiene nomi delle imprese o codici fiscali.
 
-## Contenuto
+**[Scarica il cubo aggiornato](https://raw.githubusercontent.com/paolovolterra/fdg-data-model/main/data/fdg_cube.parquet)** · [Metadati e SHA256](data/metadata.json)
 
-| File | Contenuto |
-| :--- | :--- |
-| `build_cube.py` | Costruzione del cubo da file Parquet sorgente già preparati |
-| `fix_parquet_shift.py` | Correzione storica di tre file sorgente con colonne disallineate |
-| `index.pdf` / `index_en.pdf` | Documentazione metodologica in italiano e inglese |
-| `index.qmd` / `index_en.qmd` | Sorgenti Quarto della documentazione |
-| `references.bib` | Riferimenti bibliografici |
+Il [deposito Zenodo, DOI 10.5281/zenodo.20751840](https://doi.org/10.5281/zenodo.20751840), conserva la versione di giugno 2026, con sette dimensioni.
+Il nuovo cubo GitHub comprende aggiornamenti e correzioni storiche, il raccordo delle classificazioni ATECO e la dimensione dell’edizione originaria; non coincide con quel deposito.
 
-## Usare il dataset pubblicato
+## Un primo sguardo
 
-Scaricare `fdg_cube.parquet` dal [record Zenodo](https://zenodo.org/records/20751840).
-Per leggerlo con Python:
+![Operazioni deliberate per anno](assets/operazioni_annuali.png)
+
+**In parole semplici:** il grafico mostra il numero di operazioni deliberate, non le imprese uniche o il credito effettivamente erogato.
+Il 2012 parte dal 28 giugno e il 2026 si ferma al 27 novembre: gli estremi sono anni incompleti.
+
+![Edizioni ATECO dichiarate per anno](assets/edizioni_ateco.png)
+
+**In parole semplici:** nello stesso anno possono comparire classificazioni ATECO diverse.
+Le quote rappresentano le edizioni dichiarate nelle operazioni, non il peso dei settori economici.
+
+## Esempio 1 — aprire il cubo con Python
+
+Clonare il repository e installare le dipendenze:
 
 ```bash
-python -m pip install pandas pyarrow
+git clone https://github.com/paolovolterra/fdg-data-model.git
+cd fdg-data-model
+python -m pip install -r requirements.txt
 ```
 
 ```python
 import pandas as pd
 
-cube = pd.read_parquet("fdg_cube.parquet")
-print(cube.head())
+cube = pd.read_parquet("data/fdg_cube.parquet")
+annual = cube.groupby("anno", as_index=False)["n_operazioni"].sum()
+print(annual.to_string(index=False))
 ```
+
+L’esempio somma una misura additiva, `n_operazioni`.
+La stessa somma applicata a `n_imprese` può contare più volte un’impresa presente in celle diverse.
+
+## Esempio 2 — interrogare il Parquet con DuckDB
+
+```python
+import duckdb
+
+con = duckdb.connect()
+con.read_parquet("data/fdg_cube.parquet").create_view("fdg")
+
+annual = con.sql("""
+    SELECT anno, SUM(n_operazioni) AS operazioni
+    FROM fdg
+    GROUP BY anno
+    ORDER BY anno
+""").df()
+print(annual.to_string(index=False))
+
+sectors = con.sql("""
+    SELECT div2, SUM(n_operazioni) AS operazioni
+    FROM fdg
+    WHERE anno = 2026
+    GROUP BY div2
+    ORDER BY operazioni DESC
+""").df()
+print(sectors.to_string(index=False))
+```
+
+`div2 = 'ND'` conserva le operazioni senza un raccordo settoriale univoco.
+Non escluderle dal totale nazionale se l’obiettivo è misurare tutte le operazioni.
+
+## Esempio 3 — distinguere anno ed edizione ATECO
+
+```python
+subset = cube.loc[
+    (cube["anno"] == 2026)
+    & (cube["edizione_ateco"] == "2025")
+]
+print("Operazioni:", int(subset["n_operazioni"].sum()))
+```
+
+`anno` indica l’anno di delibera; `edizione_ateco` identifica la classificazione originaria dichiarata dalla fonte.
+`div2` è invece la divisione raccordata alla classificazione comune ATECO 2007/aggiornamento 2022, soltanto quando il raccordo è univoco a livello di divisione.
+Aggiungere l’edizione non rende automaticamente confrontabili i codici originari: il confronto settoriale passa da `div2`.
+
+## Schema
+
+| Dimensione | Significato |
+| :--- | :--- |
+| `anno` | Anno della data di delibera |
+| `trimestre` | Trimestre della data di delibera |
+| `regione` | Regione riportata dalla fonte |
+| `div2` | Divisione ATECO raccordata 2007/2022; `ND` se non attribuibile univocamente |
+| `intervento` | Tipo di intervento |
+| `processo` | Processo di valutazione |
+| `ng` | Natura giuridica derivata dalla denominazione |
+| `edizione_ateco` | Edizione ATECO di origine: `1991`, `2002`, `2007`, `2025` |
+
+**In parole semplici:** una cella rappresenta una combinazione delle otto dimensioni.
+L’edizione è conservata come testo e resta distinta dalla classificazione di destinazione del raccordo.
+
+| Misura | Significato e unità |
+| :--- | :--- |
+| `n_operazioni` | Numero di righe/operazioni incluse |
+| `n_imprese` | Codici fiscali distinti entro la cella |
+| `garantito_mln` | Somma del garantito, milioni di euro |
+| `finanziamento_mln` | Somma del finanziamento deliberato, milioni di euro |
+| `importo_medio` | Media del garantito, euro |
+| `copertura_media` | Media dei rapporti garantito/finanziamento validi nella cella |
+
+**In parole semplici:** i conteggi delle operazioni e gli importi si possono aggregare; le imprese distinte e le medie richiedono attenzione alla granularità.
+Il cubo non conserva tutti i denominatori necessari a ricostruire esattamente ogni media a un livello superiore.
+
+## Qualità dei dati e limiti
+
+- La ricostruzione utilizza i Parquet sorgente corretti: recupero di righe, correzioni di colonne disallineate, codifica del testo, zeri iniziali ATECO e rimozione delle righe importate nel periodo sbagliato.
+- Le righe identiche già presenti nella fonte MCC restano incluse: senza identificativo di operazione non sono eliminate come doppioni automaticamente.
+- Il corpus comprende 4.558.622 righe; 63 sono escluse dai filtri per data, regione e importo garantito.
+- **59.345 operazioni** rimangono in `div2='ND'`: classificazioni non raccordate, raccordi ambigui e codici non validi/non trovati.
+- Sono presenti **404 celle con copertura media superiore a 1**; non vengono corrette o filtrate automaticamente. La causa richiede approfondimento: evitare interpretazioni economiche automatiche di questi valori.
+- Gli importi sono arrotondati per cella a 0,001 milioni di euro (1.000 euro): sommare le celle può differire dal totale non arrotondato dei microdati e dal cubo con diversa granularità.
+- I raccordi sono stati verificati contro le tabelle ISTAT locali; il confronto con l’ultima revisione ufficiale 2026 delle corrispondenze resta da completare.
+- Il cubo rappresenta delibere, non necessariamente erogazioni né stock di garanzie ancora in essere.
 
 ## Ricostruire il cubo
 
-```bash
-python -m pip install duckdb pandas pyarrow
-```
-
-Lo script richiede i Parquet sorgente già normalizzati: non scarica e non converte l’intero archivio CSV originale.
-I microdati di partenza provengono dal [portale del Fondo di Garanzia](https://www.fondidigaranzia.it/).
-Prima dell’esecuzione, impostare nel file `build_cube.py`:
-
-- `SRC`: percorso o glob dei Parquet sorgente;
-- `OUT`: cartella di destinazione esistente.
-
-Questi due percorsi sono attualmente quelli dell’ambiente originale dell’autore e vanno adattati alla propria macchina.
-Le colonne richieste includono `delibera`, `regione`, `ATECO`, `intervento`, `processo`, `impresa`, `CF`, `garantito` e `finanziamento`.
+Il repository distribuisce il cubo aggregato, non i microdati sorgente.
+La loro acquisizione e normalizzazione è un prerequisito esterno a questo builder.
+I dati originali provengono dal [portale del Fondo di Garanzia](https://www.fondidigaranzia.it/).
 
 ```bash
-mkdir -p OUT
-python build_cube.py
+python build_cube.py --help
+python build_cube.py --source '/percorso/FdG/FdG_*.parquet' --output OUT/fdg_cube_nuovo.parquet
 ```
 
-Il risultato è `fdg_cube.parquet` nella cartella configurata.
-La copertura temporale di una ricostruzione dipende dai file sorgente disponibili e può differire dalla versione depositata su Zenodo.
+I sorgenti devono avere almeno `delibera`, `regione`, `ATECO`, `anno`, `ATECO_div07`, `intervento`, `processo`, `impresa`, `CF`, `garantito`, `finanziamento`.
+La colonna sorgente `anno` contiene l’edizione ATECO; `ATECO_div07` deve essere già normalizzata e raccordata alle tavole ISTAT.
+Il builder conserva `ND` per i raccordi non univoci e rifiuta un percorso di output già esistente.
 
-`fix_parquet_shift.py` documenta una riparazione specifica dei file 2012-Q4, 2017-Q3 e 2020-M10.
-Non è necessario per usare il cubo pubblicato; eseguirlo riscrive i tre Parquet corrispondenti nella cartella sorgente configurata.
+`fix_parquet_shift.py` documenta una riparazione storica specifica: non è una pipeline generale di acquisizione e non è necessario eseguirlo per leggere il cubo distribuito.
 
-## Dimensioni e misure
+## Documentazione storica e citazione
 
-**Dimensioni:** `anno`, `trimestre`, `regione`, `div2`, `intervento`, `processo`, `ng`.
+[index.pdf](index.pdf), [index_en.pdf](index_en.pdf) e i relativi sorgenti Quarto descrivono il deposito di giugno 2026.
+Per il nuovo schema a otto dimensioni e i limiti dell’aggiornamento fare riferimento a questo README e ai [metadati](data/metadata.json).
+I sorgenti Quarto richiedono adattamenti dello stile, del template e del kernel dell’ambiente originale.
 
-**Misure:** `n_operazioni`, `n_imprese`, `garantito_mln`, `finanziamento_mln`, `importo_medio`, `copertura_media`.
-
-- `garantito_mln` e `finanziamento_mln` sono espressi in milioni di euro; `importo_medio` in euro.
-- `n_imprese` conta i codici fiscali distinti entro ciascuna cella: sommare le celle può contare la stessa impresa più volte.
-- Medie e rapporti non si sommano; per aggregazioni ulteriori consultare la metodologia.
-- Anno e trimestre sono ricavati dalla data di delibera; la divisione ATECO deriva dai codici a sei caratteri, altrimenti è `ND`.
-- Lo script esclude le righe con data, regione o importo garantito mancanti/non validi secondo i filtri espliciti nel codice.
-- Il cubo non espone nomi delle imprese o codici fiscali; i microdati sorgente non sono distribuiti qui.
-
-## Documentazione e citazione
-
-Leggere [la metodologia italiana](index.pdf) oppure [quella inglese](index_en.pdf) per scelte, anomalie e limiti.
-I sorgenti Quarto fanno riferimento a stile, template e kernel dell’ambiente originale: per renderizzarli altrove occorre adattare tali riferimenti.
-
-Per citare la versione depositata:
+Per citare il deposito storico:
 
 > Volterra, Paolo (2026). *Data Model for the Italian SME Guarantee Fund (FdG): OLAP Analytical Cube from Open Microdata (2012–2026).* Zenodo. https://doi.org/10.5281/zenodo.20751840
 
+Per il cubo aggiornato indicare anche l’URL del repository e la revisione Git utilizzata.
 Il deposito Zenodo dichiara la licenza **CC BY 4.0**.

@@ -1,19 +1,29 @@
 import duckdb, os, sys
 import pandas as pd
+from pathlib import Path
+import argparse
 
-SRC  = "/home/papo/notebooks/files/FdG/*.parquet"
-OUT  = "/home/papo/notebooks/ClaudeCode/2026/202606/20260618_FdgDataModel/OUT"
-DEST = f"{OUT}/fdg_cube.parquet"
+parser = argparse.ArgumentParser(description="Build the FdG cube with harmonized ATECO 2007 divisions")
+parser.add_argument("--source", default=str(Path.home()/"notebooks/files/FdG/FdG_*.parquet"), help="Glob of normalized source Parquet files")
+parser.add_argument("--output", default=str(Path(__file__).resolve().parent/"OUT/fdg_cube.parquet"))
+args = parser.parse_args()
+SRC = args.source
+DEST = args.output
+Path(DEST).parent.mkdir(parents=True, exist_ok=True)
+if Path(DEST).exists():
+    parser.error("Output already exists: use a new --output path to preserve previous versions")
 
 con = duckdb.connect()
 
+# Requires normalized ATECO_div07, validated against official ISTAT correspondence tables.
+# Ambiguous/missing mappings are retained as ND; never infer a unique division.
 # --- conteggio base ---
 n_tot = con.execute(f"SELECT COUNT(*) FROM read_parquet('{SRC}', union_by_name=True)").fetchone()[0]
 n_6   = con.execute(f"SELECT COUNT(*) FROM read_parquet('{SRC}', union_by_name=True) WHERE LENGTH(ATECO)=6").fetchone()[0]
 n_nd  = n_tot - n_6
 print(f"Righe totali:        {n_tot:>10,}")
 print(f"Righe ATECO 6-digit: {n_6:>10,}  ({n_6/n_tot*100:.1f}%)")
-print(f"Righe ATECO n.d.:    {n_nd:>10,}  ({n_nd/n_tot*100:.1f}%)  → div2='ND'")
+print(f"Righe ATECO non a 6 cifre: {n_nd:>10,} ({n_nd/n_tot*100:.1f}%)")
 
 cubo = con.execute(f"""
 SELECT
@@ -21,7 +31,7 @@ SELECT
     YEAR(delibera)         AS anno,
     QUARTER(delibera)      AS trimestre,
     regione,
-    CASE WHEN LENGTH(ATECO) = 6 THEN LEFT(ATECO, 2) ELSE 'ND' END AS div2,
+    COALESCE(ATECO_div07, 'ND') AS div2,
     intervento,
     processo,
     -- Natura giuridica: stessa logica di fdgq (UPPER+normalize, 18 categorie)
@@ -72,6 +82,8 @@ SELECT
         WHEN 'SOGGETTO ESTERO'                                          THEN 'ESTERO'
         ELSE 'ALTRO'
     END                    AS ng,
+    -- Source classification edition, distinct from approval year.
+    TRIM(anno) AS edizione_ateco,
 
     -- MISURE
     COUNT(*)                                           AS n_operazioni,
@@ -86,8 +98,8 @@ FROM read_parquet('{SRC}', union_by_name=True)
 WHERE delibera     IS NOT NULL
   AND regione      IS NOT NULL
   AND TRY_CAST(garantito AS DOUBLE) IS NOT NULL
-GROUP BY 1,2,3,4,5,6,7
-ORDER BY 1,2,3,4,5,6,7
+GROUP BY 1,2,3,4,5,6,7,8
+ORDER BY 1,2,3,4,5,6,7,8
 """).df()
 
 # --- statistiche cubo ---
@@ -100,7 +112,7 @@ print(f"  copertura_media: {cubo.copertura_media.min():.2f} – {cubo.copertura_
 
 print(f"\nSample (top 5 per n_operazioni):")
 print(cubo.nlargest(5, 'n_operazioni')[
-    ['anno','trimestre','regione','div2','intervento','n_operazioni','garantito_mln','copertura_media']
+    ['anno','trimestre','regione','div2','edizione_ateco','intervento','n_operazioni','garantito_mln','copertura_media']
 ].to_string(index=False))
 
 # --- salva ---
