@@ -9,3 +9,12 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .quarto/
+
+# Local working notes and generated documentation
+MID/
+CLAUDE.md
+AGENTS.md
+LOG.md
+TODO*.md
+OUT/*.md
+index.html
