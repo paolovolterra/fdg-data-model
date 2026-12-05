@@ -143,11 +143,20 @@ Il builder conserva `ND` per i raccordi non univoci e rifiuta un percorso di out
 
 `fix_parquet_shift.py` documenta una riparazione storica specifica: non è una pipeline generale di acquisizione e non è necessario eseguirlo per leggere il cubo distribuito.
 
-## Documentazione storica e citazione
+## Evoluzione delle versioni
 
-[index.pdf](index.pdf), [index_en.pdf](index_en.pdf) e i relativi sorgenti Quarto descrivono il deposito di giugno 2026.
+La prima edizione del giugno 2026 ha introdotto il cubo OLAP con sette dimensioni e sei misure, il codice di costruzione e la documentazione metodologica; le revisioni di giugno hanno corretto anomalie negli importi garantiti dovute al disallineamento delle colonne e aggiunto la documentazione in inglese.
+La successiva manutenzione dei dati sorgente ha corretto ulteriori file con colonne disallineate, recuperato righe perse, risolto problemi di codifica del testo, ripristinato gli zeri iniziali dei codici ATECO ed eliminato i doppioni prodotti dall’importazione di delibere nel periodo sbagliato.
+Le righe identiche già presenti nei dati MCC sono invece conservate, perché non è disponibile un identificativo che consenta di stabilire se rappresentino operazioni distinte.
+L’aggiornamento GitHub del 4 dicembre 2026 incorpora queste correzioni e le delibere disponibili fino al 27 novembre, sostituisce il semplice prefisso del codice ATECO con una divisione raccordata alla classificazione comune 2007/2022 e conserva in `ND` i casi non attribuibili univocamente.
+Aggiunge inoltre l’ottava dimensione `edizione_ateco`, che distingue le classificazioni originarie 1991, 2002, 2007 e 2025 dall’anno di delibera e dalla divisione di destinazione.
+Il codice accetta percorsi di ingresso e uscita configurabili e impedisce la sovrascrittura di un cubo esistente; il repository include anche metadati con checksum, esempi Python/DuckDB e grafici.
+Il confronto con la versione di giugno deve quindi tenere conto sia della maggiore copertura temporale sia della revisione dei dati storici e del criterio settoriale.
+
+## Documentazione e citazione
+
+La documentazione metodologica storica in italiano e inglese è disponibile nel [deposito Zenodo di giugno 2026](https://zenodo.org/records/20751840).
 Per il nuovo schema a otto dimensioni e i limiti dell’aggiornamento fare riferimento a questo README e ai [metadati](data/metadata.json).
-I sorgenti Quarto richiedono adattamenti dello stile, del template e del kernel dell’ambiente originale.
 
 Per citare il deposito storico:
 
