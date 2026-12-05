@@ -1,4 +1,5 @@
 {
+  "schema_version": "2.0.0",
   "cells": 534125,
   "operations": 4558559,
   "dimensions": [
@@ -11,28 +12,51 @@
     "ng",
     "edizione_ateco"
   ],
-  "editions": [
-    "1991",
-    "2002",
-    "2007",
-    "2025"
+  "columns": [
+    "anno",
+    "trimestre",
+    "regione",
+    "div2",
+    "intervento",
+    "processo",
+    "ng",
+    "edizione_ateco",
+    "n_operazioni",
+    "n_imprese_cella",
+    "garantito_cent",
+    "finanziamento_cent",
+    "n_finanziamenti_validi",
+    "somma_rapporti",
+    "n_rapporti_validi",
+    "garantito_abbinato_cent",
+    "finanziamento_abbinato_cent",
+    "n_rapporti_superiori_uno",
+    "n_finanziamenti_nonpositivi"
   ],
-  "sha256": "4bb3ee640d82ded63805b8a71e76338a0f7c0004ff956a9bae77b42d6bcb4d10",
-  "size_bytes": 5878095,
-  "coverage_gt1_cells": 404,
+  "sha256": "8e11f5727955dc45e9ef8bb6feeb4a8a6fba70be8f1e2ac409899a14f3d4e23a",
+  "size_bytes": 8468339,
+  "distinct_sha256": "610afb1a08e232842ef9294494edef518b6a7c1680b04f8925e7d5c7ff2f37e7",
+  "distinct_rows": 1525,
+  "distinct_size_bytes": 5741,
+  "source_files": 114,
   "data_file": "fdg_cube.parquet",
+  "distinct_file": "imprese_distinte.parquet",
   "source": "Mediocredito Centrale, open microdata of the Italian SME Guarantee Fund",
   "coverage_start": "2012-06-28",
   "coverage_end": "2026-11-27",
-  "release_date": "2026-12-04",
+  "release_date": "2026-12-05",
   "classification_target": "ATECO 2007 / update 2022 at division level",
   "unmapped_operations": 59345,
+  "semantic_schema": "schema.json",
   "notes": [
-    "2012 and 2026 are partial years.",
-    "edizione_ateco is the source classification edition; div2 is the harmonized target division.",
-    "Distinct firm counts and averages are not additive.",
-    "Monetary sums are rounded per cell to 0.001 million euros.",
-    "Coverage values above one are retained; causes require investigation.",
-    "Local correspondence tables were audited internally; alignment with the latest ISTAT 2026 revision remains to be checked."
+    "The eight grouping keys are unchanged; year and quarter belong to the time dimension.",
+    "Amounts are stored as exact integer euro cents after source precision validation.",
+    "Derived means and ratios must be computed after summing additive components.",
+    "n_imprese_cella is non-additive; exact distinct counts at supported grains are provided separately.",
+    "Blank identifiers are excluded from distinct firm counts.",
+    "Exact quantiles are not supported by this aggregate dataset.",
+    "Source rows with coverage >1 and nonpositive loan amounts are counted, retained and not silently corrected.",
+    "Correspondence tables were audited internally; alignment with the latest ISTAT 2026 revision remains to be checked.",
+    "Schema 2.0.0 changes measure names; see README migration table."
   ]
 }

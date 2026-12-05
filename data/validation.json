@@ -1,0 +1,50 @@
+{
+  "schema_version": "2.0.0",
+  "source_rows": 4558622,
+  "included_rows": 4558559,
+  "excluded_rows": 63,
+  "aggregate_cells": 534125,
+  "rollup_checks": [
+    {
+      "grain": "totale",
+      "groups": 1,
+      "result": "OK"
+    },
+    {
+      "grain": "anno",
+      "groups": 15,
+      "result": "OK"
+    },
+    {
+      "grain": "anno,regione",
+      "groups": 310,
+      "result": "OK"
+    },
+    {
+      "grain": "anno,div2",
+      "groups": 1199,
+      "result": "OK"
+    },
+    {
+      "grain": "anno,edizione_ateco",
+      "groups": 31,
+      "result": "OK"
+    },
+    {
+      "grain": "anno,regione,div2",
+      "groups": 20310,
+      "result": "OK"
+    }
+  ],
+  "distinct_levels_verified": [
+    "totale",
+    "anno",
+    "anno_regione",
+    "anno_div2"
+  ],
+  "source_currency_precision": "cent; residual DOUBLE representation < 0.00001 cent",
+  "money_checks": "exact equality in integer cents at all checked grains",
+  "ratio_sum_checks": "relative tolerance 1e-12; absolute tolerance 1e-10",
+  "identifiers_in_public_files": false,
+  "quantiles_verified": false
+}
