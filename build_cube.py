@@ -11,6 +11,11 @@ def main():
     parser.add_argument('--source', required=True, help='Glob of normalized source Parquet files')
     parser.add_argument('--output', required=True, help='New cube Parquet path')
     parser.add_argument('--distinct-output', help='New exact distinct-count Parquet path')
+    parser.add_argument('--raccordo', default=str(Path(__file__).resolve().parent/'data/raccordo_ateco2022_2025.csv'),
+                        help='CSV codice_2022,codice_2025,gruppo_2025 (MCC format) from the ISTAT 2026 operational table')
+    parser.add_argument('--gruppi', default=str(Path(__file__).resolve().parent/'data/gruppi_ateco_validi.csv'),
+                        help='CSV edizione,gruppo with the valid 3-digit groups of each ATECO edition')
+    parser.add_argument('--fino-a', help='Last decision date included (YYYY-MM-DD), to leave out a partial month')
     args = parser.parse_args()
     dest = Path(args.output)
     distinct = Path(args.distinct_output) if args.distinct_output else dest.with_name(dest.stem+'_imprese_distinte.parquet')
@@ -22,7 +27,20 @@ def main():
     if not files:
         parser.error('No source Parquet files matched')
     con = duckdb.connect()
-    con.read_parquet(files, union_by_name=True).create_view('raw')
+    raw=con.read_parquet(files, union_by_name=True)
+    if args.fino_a:
+        import datetime
+        datetime.date.fromisoformat(args.fino_a)
+        raw=raw.filter(f"delibera < DATE '{args.fino_a}' + INTERVAL 1 DAY")
+    raw.create_view('raw')
+    con.read_csv(args.raccordo, dtype={'codice_2022':'VARCHAR','codice_2025':'VARCHAR','gruppo_2025':'VARCHAR'}).create_view('raccordo25')
+    con.read_csv(args.gruppi, dtype={'edizione':'VARCHAR','gruppo':'VARCHAR'}).create_view('gruppi_validi')
+    if con.sql("SELECT COUNT(*) - COUNT(DISTINCT (edizione, gruppo)) FROM gruppi_validi").fetchone()[0]:
+        parser.error('Duplicate rows in the valid groups table')
+    dup=con.sql("SELECT COUNT(*) - COUNT(DISTINCT codice_2022) FROM raccordo25").fetchone()[0]
+    bad=con.sql("SELECT COUNT(*) FROM raccordo25 WHERE NOT regexp_matches(codice_2022,'^[0-9]{6}$') OR NOT regexp_matches(codice_2025,'^[0-9]{6}$')").fetchone()[0]
+    if dup or bad:
+        parser.error('Conversion table must have one 6-digit codice_2025 per unique 6-digit codice_2022')
     required={'delibera','regione','ATECO','anno','ATECO_div07','intervento','processo','impresa','CF','garantito','finanziamento'}
     missing=required-set(con.table('raw').columns)
     if missing:

@@ -1,7 +1,7 @@
 {
-  "schema_version": "2.0.0",
-  "cells": 534125,
-  "operations": 4558559,
+  "schema_version": "2.1.0",
+  "cells": 889070,
+  "operations": 4566016,
   "dimensions": [
     "anno",
     "trimestre",
@@ -10,7 +10,9 @@
     "intervento",
     "processo",
     "ng",
-    "edizione_ateco"
+    "edizione_ateco",
+    "gruppo",
+    "gruppo25"
   ],
   "columns": [
     "anno",
@@ -21,6 +23,8 @@
     "processo",
     "ng",
     "edizione_ateco",
+    "gruppo",
+    "gruppo25",
     "n_operazioni",
     "n_imprese_cella",
     "garantito_cent",
@@ -33,30 +37,36 @@
     "n_rapporti_superiori_uno",
     "n_finanziamenti_nonpositivi"
   ],
-  "sha256": "8e11f5727955dc45e9ef8bb6feeb4a8a6fba70be8f1e2ac409899a14f3d4e23a",
-  "size_bytes": 8468339,
-  "distinct_sha256": "610afb1a08e232842ef9294494edef518b6a7c1680b04f8925e7d5c7ff2f37e7",
-  "distinct_rows": 1525,
-  "distinct_size_bytes": 5741,
+  "sha256": "2b89267edc21369687223586f2a5944085e030c0f508dfd65ed0970bd4b829f2",
+  "size_bytes": 14063645,
+  "distinct_sha256": "9b631ed7817d2fcd6f3dc9f7fb4688870d47ca862133c41687ae637ff2109114",
+  "distinct_rows": 5215,
+  "distinct_size_bytes": 16224,
   "source_files": 114,
   "data_file": "fdg_cube.parquet",
   "distinct_file": "imprese_distinte.parquet",
   "source": "Mediocredito Centrale, open microdata of the Italian SME Guarantee Fund",
   "coverage_start": "2012-06-28",
   "coverage_end": "2026-11-27",
-  "release_date": "2026-12-05",
-  "classification_target": "ATECO 2007 / update 2022 at division level",
+  "release_date": "2026-12-09",
+  "classification_target": "div2: ATECO 2007 / update 2022 division; gruppo25: ATECO 2025 group via ISTAT 2026 operational table; gruppo: group in the declared edition",
   "unmapped_operations": 59345,
   "semantic_schema": "schema.json",
   "notes": [
-    "The eight grouping keys are unchanged; year and quarter belong to the time dimension.",
     "Amounts are stored as exact integer euro cents after source precision validation.",
     "Derived means and ratios must be computed after summing additive components.",
     "n_imprese_cella is non-additive; exact distinct counts at supported grains are provided separately.",
     "Blank identifiers are excluded from distinct firm counts.",
     "Exact quantiles are not supported by this aggregate dataset.",
     "Source rows with coverage >1 and nonpositive loan amounts are counted, retained and not silently corrected.",
-    "Correspondence tables were audited internally; alignment with the latest ISTAT 2026 revision remains to be checked.",
-    "Schema 2.0.0 changes measure names; see README migration table."
-  ]
+    "Schema 2.0.0 changes measure names; see README migration table.",
+    "Ten grouping keys: 2.0.0 keys plus gruppo (group in the declared edition) and gruppo25 (ATECO 2025 group).",
+    "gruppo25 converts ATECO 2007/2022 codes with the ISTAT 2026 representative 2025 code; editions 1991 and 2002 are ND.",
+    "gruppo is comparable only within the same edizione_ateco.",
+    "December 2026 is excluded because the source month was still partial.",
+    "Source re-acquired on 2026-12-09: 20 monthly files rebuilt from the CSV files republished by the manager (rows with quotes or extra commas in the company name were previously lost)."
+  ],
+  "conversion_table": "raccordo_ateco2022_2025.csv",
+  "conversion_table_sha256": "04fbdae661d84b404e7da07b39d85a0bc3a6905a213360fe2b913d3326bcbf45",
+  "unmapped_operations_gruppo25": 194548
 }

@@ -26,3 +26,10 @@ firms = con.sql("""
  SELECT anno,n_imprese FROM imprese WHERE livello='anno' ORDER BY anno
 """).df()
 print(firms.to_string(index=False))
+
+# ATECO 2025 groups (3 digits); ND = not convertible (editions 1991/2002 or division-only codes).
+groups = con.sql("""
+SELECT gruppo25, SUM(n_operazioni)::BIGINT AS n_operazioni, SUM(garantito_cent)/100.0 AS garantito_eur
+FROM fdg WHERE anno = 2025 GROUP BY gruppo25 ORDER BY garantito_eur DESC LIMIT 10
+""").df()
+print(groups.to_string(index=False))

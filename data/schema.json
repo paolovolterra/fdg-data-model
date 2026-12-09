@@ -1,148 +1,153 @@
 {
-  "schema_version": "2.0.0",
-  "grain": [
+ "schema_version": "2.1.0",
+ "grain": [
+  "anno",
+  "trimestre",
+  "regione",
+  "div2",
+  "intervento",
+  "processo",
+  "ng",
+  "edizione_ateco",
+  "gruppo",
+  "gruppo25"
+ ],
+ "conceptual_dimensions": {
+  "tempo": {
+   "attributes": [
     "anno",
-    "trimestre",
-    "regione",
+    "trimestre"
+   ],
+   "hierarchy": "anno -> (anno,trimestre); trimestre alone mixes years"
+  },
+  "territorio": {
+   "attributes": [
+    "regione"
+   ]
+  },
+  "attivita": {
+   "attributes": [
     "div2",
-    "intervento",
-    "processo",
-    "ng",
-    "edizione_ateco"
-  ],
-  "conceptual_dimensions": {
-    "tempo": {
-      "attributes": [
-        "anno",
-        "trimestre"
-      ],
-      "hierarchy": "anno -> (anno,trimestre); trimestre alone mixes years"
-    },
-    "territorio": {
-      "attributes": [
-        "regione"
-      ]
-    },
-    "attivita": {
-      "attributes": [
-        "div2"
-      ],
-      "target": "ATECO 2007/update 2022 division"
-    },
-    "provenienza_classificazione": {
-      "attributes": [
-        "edizione_ateco"
-      ],
-      "values": [
-        "1991",
-        "2002",
-        "2007",
-        "2025"
-      ]
-    },
-    "intervento": {
-      "attributes": [
-        "intervento"
-      ]
-    },
-    "processo": {
-      "attributes": [
-        "processo"
-      ]
-    },
-    "natura_giuridica": {
-      "attributes": [
-        "ng"
-      ]
-    }
+    "gruppo25"
+   ],
+   "target": "div2: ATECO 2007/update 2022 division; gruppo25: ATECO 2025 group (3 digits) via ISTAT 2026 operational table, ND if not convertible"
   },
-  "measures": {
-    "n_operazioni": {
-      "aggregation": "SUM",
-      "unit": "count",
-      "description": "Included source rows"
-    },
-    "garantito_cent": {
-      "aggregation": "SUM",
-      "unit": "EUR cents",
-      "description": "Sum of valid guaranteed amounts, exact integer cents"
-    },
-    "finanziamento_cent": {
-      "aggregation": "SUM",
-      "unit": "EUR cents",
-      "description": "Sum of finite loan amounts, zero contribution from missing amounts"
-    },
-    "n_finanziamenti_validi": {
-      "aggregation": "SUM",
-      "unit": "count",
-      "description": "Number of finite, nonmissing loan amounts, including zero/negative values"
-    },
-    "somma_rapporti": {
-      "aggregation": "SUM",
-      "unit": "ratio",
-      "description": "Compensated floating point sum of guaranteed/loan ratios for finite nonzero loan amounts; merge approximately at floating precision"
-    },
-    "n_rapporti_validi": {
-      "aggregation": "SUM",
-      "unit": "count",
-      "description": "Count of finite nonzero-denominator ratios"
-    },
-    "garantito_abbinato_cent": {
-      "aggregation": "SUM",
-      "unit": "EUR cents",
-      "description": "Guaranteed amounts restricted to the same observations as valid ratios"
-    },
-    "finanziamento_abbinato_cent": {
-      "aggregation": "SUM",
-      "unit": "EUR cents",
-      "description": "Loan amounts restricted to the same observations as valid ratios"
-    },
-    "n_rapporti_superiori_uno": {
-      "aggregation": "SUM",
-      "unit": "count",
-      "description": "Source observations with guaranteed/loan ratio >1, not count of cells"
-    },
-    "n_finanziamenti_nonpositivi": {
-      "aggregation": "SUM",
-      "unit": "count",
-      "description": "Source observations with loan amount <=0; excludes missing amounts"
-    },
-    "n_imprese_cella": {
-      "aggregation": "NONE",
-      "unit": "distinct count",
-      "description": "Exact distinct nonblank CF within the full cell only; not additive."
-    }
+  "provenienza_classificazione": {
+   "attributes": [
+    "edizione_ateco",
+    "gruppo"
+   ],
+   "values": [
+    "1991",
+    "2002",
+    "2007",
+    "2025"
+   ],
+   "note": "gruppo is the 3-digit group in the declared edition; compare only within the same edizione_ateco"
   },
-  "derived": {
-    "garantito_eur": "SUM(garantito_cent) / 100",
-    "finanziamento_eur": "SUM(finanziamento_cent) / 100; use n_finanziamenti_validi to identify missing values",
-    "importo_medio_garantito_eur": "SUM(garantito_cent) / (100 * SUM(n_operazioni))",
-    "importo_medio_finanziamento_eur": "SUM(finanziamento_cent) / (100 * SUM(n_finanziamenti_validi))",
-    "copertura_media": "SUM(somma_rapporti) / SUM(n_rapporti_validi)",
-    "rapporto_somme_abbinato": "SUM(garantito_abbinato_cent) / SUM(finanziamento_abbinato_cent)"
+  "intervento": {
+   "attributes": [
+    "intervento"
+   ]
   },
-  "distinct_counts": {
-    "file": "imprese_distinte.parquet",
-    "levels": {
-      "totale": [],
-      "anno": [
-        "anno"
-      ],
-      "anno_regione": [
-        "anno",
-        "regione"
-      ],
-      "anno_div2": [
-        "anno",
-        "div2"
-      ]
-    },
-    "aggregation": "NONE: select exactly one level; filters only on dimensions present in that level",
-    "unknown_identifiers": "NULL and blank/whitespace identifiers excluded",
-    "unsupported_filters": "Exact distinct counts for other filters require source microdata; never sum cell distinct counts."
+  "processo": {
+   "attributes": [
+    "processo"
+   ]
   },
-  "quantiles": {
-    "supported": false,
-    "explanation": "Exact medians, quartiles and deciles cannot be recovered from these aggregate components. Quantiles of cell means are not transaction quantiles. Exact queries require source values; approximate rollups require explicitly mergeable sketches or histograms."
+  "natura_giuridica": {
+   "attributes": [
+    "ng"
+   ]
   }
+ },
+ "measures": {
+  "n_operazioni": {
+   "aggregation": "SUM",
+   "unit": "count",
+   "description": "Included source rows"
+  },
+  "garantito_cent": {
+   "aggregation": "SUM",
+   "unit": "EUR cents",
+   "description": "Sum of valid guaranteed amounts, exact integer cents"
+  },
+  "finanziamento_cent": {
+   "aggregation": "SUM",
+   "unit": "EUR cents",
+   "description": "Sum of finite loan amounts, zero contribution from missing amounts"
+  },
+  "n_finanziamenti_validi": {
+   "aggregation": "SUM",
+   "unit": "count",
+   "description": "Number of finite, nonmissing loan amounts, including zero/negative values"
+  },
+  "somma_rapporti": {
+   "aggregation": "SUM",
+   "unit": "ratio",
+   "description": "Compensated floating point sum of guaranteed/loan ratios for finite nonzero loan amounts; merge approximately at floating precision"
+  },
+  "n_rapporti_validi": {
+   "aggregation": "SUM",
+   "unit": "count",
+   "description": "Count of finite nonzero-denominator ratios"
+  },
+  "garantito_abbinato_cent": {
+   "aggregation": "SUM",
+   "unit": "EUR cents",
+   "description": "Guaranteed amounts restricted to the same observations as valid ratios"
+  },
+  "finanziamento_abbinato_cent": {
+   "aggregation": "SUM",
+   "unit": "EUR cents",
+   "description": "Loan amounts restricted to the same observations as valid ratios"
+  },
+  "n_rapporti_superiori_uno": {
+   "aggregation": "SUM",
+   "unit": "count",
+   "description": "Source observations with guaranteed/loan ratio >1, not count of cells"
+  },
+  "n_finanziamenti_nonpositivi": {
+   "aggregation": "SUM",
+   "unit": "count",
+   "description": "Source observations with loan amount <=0; excludes missing amounts"
+  },
+  "n_imprese_cella": {
+   "aggregation": "NONE",
+   "unit": "distinct count",
+   "description": "Exact distinct nonblank CF within the full cell only; not additive."
+  }
+ },
+ "derived": {
+  "garantito_eur": "SUM(garantito_cent) / 100",
+  "finanziamento_eur": "SUM(finanziamento_cent) / 100; use n_finanziamenti_validi to identify missing values",
+  "importo_medio_garantito_eur": "SUM(garantito_cent) / (100 * SUM(n_operazioni))",
+  "importo_medio_finanziamento_eur": "SUM(finanziamento_cent) / (100 * SUM(n_finanziamenti_validi))",
+  "copertura_media": "SUM(somma_rapporti) / SUM(n_rapporti_validi)",
+  "rapporto_somme_abbinato": "SUM(garantito_abbinato_cent) / SUM(finanziamento_abbinato_cent)"
+ },
+ "distinct_counts": {
+  "file": "imprese_distinte.parquet",
+  "levels": {
+   "totale": [],
+   "anno": [
+    "anno"
+   ],
+   "anno_regione": [
+    "anno",
+    "regione"
+   ],
+   "anno_div2": [
+    "anno",
+    "div2"
+   ]
+  },
+  "aggregation": "NONE: select exactly one level; filters only on dimensions present in that level",
+  "unknown_identifiers": "NULL and blank/whitespace identifiers excluded",
+  "unsupported_filters": "Exact distinct counts for other filters require source microdata; never sum cell distinct counts."
+ },
+ "quantiles": {
+  "supported": false,
+  "explanation": "Exact medians, quartiles and deciles cannot be recovered from these aggregate components. Quantiles of cell means are not transaction quantiles. Exact queries require source values; approximate rollups require explicitly mergeable sketches or histograms."
+ }
 }

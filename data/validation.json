@@ -1,9 +1,9 @@
 {
-  "schema_version": "2.0.0",
-  "source_rows": 4558622,
-  "included_rows": 4558559,
-  "excluded_rows": 63,
-  "aggregate_cells": 534125,
+  "schema_version": "2.1.0",
+  "source_rows": 4566080,
+  "included_rows": 4566016,
+  "excluded_rows": 64,
+  "aggregate_cells": 889070,
   "rollup_checks": [
     {
       "grain": "totale",
@@ -31,8 +31,18 @@
       "result": "OK"
     },
     {
-      "grain": "anno,regione,div2",
-      "groups": 20310,
+      "grain": "anno,gruppo25",
+      "groups": 3690,
+      "result": "OK"
+    },
+    {
+      "grain": "anno,edizione_ateco,gruppo",
+      "groups": 4965,
+      "result": "OK"
+    },
+    {
+      "grain": "anno,regione,gruppo25",
+      "groups": 51166,
       "result": "OK"
     }
   ],
@@ -40,7 +50,8 @@
     "totale",
     "anno",
     "anno_regione",
-    "anno_div2"
+    "anno_div2",
+    "anno_gruppo25"
   ],
   "source_currency_precision": "cent; residual DOUBLE representation < 0.00001 cent",
   "money_checks": "exact equality in integer cents at all checked grains",
