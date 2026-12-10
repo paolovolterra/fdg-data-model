@@ -253,7 +253,7 @@ Gli importi non sono più arrotondati a migliaia di euro per cella e la media pu
 
 - La fonte comprende 4.566.080 righe; 64 sono escluse dai filtri per data, regione e importo garantito.
 - Dal 2023 il numero di operazioni coincide con le relazioni trimestrali MCC (unica eccezione: +12 al 31/12/2023).
-- **Verifica in corso:** nei file 2019–2022 mancano operazioni rispetto alle relazioni MCC (al 31/12: 2019 −3.024; 2020 −7.319; 2021 −6.589; 2022 −3.313), concentrate in alcuni trimestri (2019 T1 e T4; 2020 T2–T4; 2021 T1 e T3; 2022 T2). Per il 2022 la causa è la seduta del Consiglio di gestione del 17/06/2022: 5.544 operazioni deliberate secondo la pagina MCC, 2.228 nel file 2022-M06. Le differenze sono state segnalate a MCC il 10/12/2026; il cubo sarà aggiornato quando i file saranno ripubblicati.
+- **Verifica in corso:** nei file 2019–2022 mancano operazioni rispetto alle relazioni MCC (al 31/12: 2019 −3.024; 2020 −7.319; 2021 −6.589; 2022 −3.313), concentrate in alcuni trimestri (2019 T1 e T4; 2020 T2–T4; 2021 T1 e T3; 2022 T2). Per il 2022 la causa è la seduta del Consiglio di gestione del 17/06/2022: 5.544 operazioni deliberate secondo la pagina MCC, 2.228 nel file 2022-M06.
 - Gli importi sono stati controllati sull’intero corpus prima della conversione a centesimi interi; le piccole differenze binarie dei DOUBLE non cambiano la precisione della fonte.
 - Conteggi e somme monetarie sono stati confrontati esattamente con i microdati a otto livelli: totale, anno, anno–regione, anno–divisione, anno–edizione, anno–gruppo 2025, anno–edizione–gruppo, anno–regione–gruppo 2025.
 - Le somme dei rapporti sono controllate con tolleranza numerica dichiarata nei [risultati di validazione](data/validation.json).
