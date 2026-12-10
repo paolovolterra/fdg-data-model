@@ -25,6 +25,43 @@ Il 2012 parte dal 28 giugno e il 2026 termina il 27 novembre: gli estremi sono a
 **In parole semplici:** nello stesso anno coesistono diverse classificazioni di origine.
 Il grafico descrive le edizioni dichiarate nelle operazioni, non il peso dei settori economici.
 
+## Quadratura con le statistiche MCC e verifiche in corso
+
+Il cubo è confrontato con tre pubblicazioni MCC: le relazioni trimestrali (operazioni accolte dal 1° gennaio), i report regionali al 31 dicembre e la pagina «La prossima seduta del Consiglio di Gestione», che indica il numero di operazioni deliberate in ogni seduta.
+
+| Anno | Operazioni MCC (31/12) | Operazioni cubo | Differenza | Stato |
+| :--- | ---: | ---: | ---: | :--- |
+| 2019 | 124.954 | 121.930 | −3.024 | verifica in corso |
+| 2020 | 1.585.344 | 1.578.025 | −7.319 | verifica in corso |
+| 2021 | 999.064 | 992.475 | −6.589 | verifica in corso |
+| 2022 | 283.056 | 279.743 | −3.313 | causa individuata: seduta del 17/06/2022 |
+| 2023 | 235.893 | 235.905 | +12 | quadra |
+| 2024 | 228.909 | 228.909 | 0 | quadra |
+| 2025 | 247.808 | 247.808 | 0 | quadra |
+
+**In parole semplici:** dal 2023 il cubo conta le stesse operazioni di MCC; fra il 2019 e il 2022 nei file pubblicati mancano alcune migliaia di operazioni all'anno.
+
+Combinazioni verificate:
+
+- trimestre × tipologia di intervento (garanzia diretta, controgaranzia), 2019–2026;
+- regione e regione × tipologia di intervento, 2019–2025;
+- provincia, 2019–2022 (17–19 regioni lette per intero in ogni anno);
+- regione × procedura di accesso, 2021 (6 regioni) e 2022 (19 regioni);
+- regione × divisione ATECO, 2021 (5 regioni) e 2022 (16 regioni).
+
+La dimensione d'impresa non è nei microdati aperti e non si può confrontare.
+
+Esito:
+
+- **2022.** La differenza dell'anno sta tutta nel secondo trimestre ed è spiegata da una sola seduta: il 17/06/2022 MCC indica 5.544 operazioni deliberate, il file `2022-M06` ne contiene 2.228 (−3.316). La parte presente sottorappresenta Toscana e controgaranzia; ne derivano −438 operazioni in Toscana e −3,4% di operazioni «Lettera M» fino a 30 mila euro. Nella stessa finestra la seduta del 3/06/2022 ha −102 operazioni.
+- **2019–2021.** Le differenze si concentrano in alcuni trimestri: 2019 T1 (−1.802) e T4 (−1.232); 2020 T2 (−480), T3 (−2.691) e T4 (−4.152); 2021 T1 (−924) e T3 (−5.707). Dentro ciascun trimestre sono in gran parte proporzionali per regione, provincia, procedura e settore. Il numero di operazioni per seduta di questi periodi non è disponibile, quindi le sedute interessate non sono ancora individuate.
+- **Gruppi in verifica**, con più operazioni mancanti di quante ne mancherebbero in proporzione: Campania 2020 (−1.066; Salerno −668) e 2021 (−609); Piemonte 2020 (−769; Cuneo −454); provincia di Milano 2020 (−697); Sicilia 2021 (−529); Toscana, controgaranzia 2021 (−125).
+- **Province attribuite diversamente**, non operazioni mancanti: Lecco +329 e Cremona −362 nel 2020; Forlì-Cesena +718 e Rimini −786 nel 2021.
+- **Importi.** Dal secondo trimestre gli importi del cubo superano quelli delle relazioni dello 0,3–1%, con uno scarto che cresce nel corso dell'anno; una lettura possibile, non verificata, è che i cumulati MCC incorporino riduzioni successive alla delibera.
+
+Le differenze sono state segnalate a MCC il 10 dicembre 2026, con la richiesta di confermare la seduta del 17/06/2022, verificare i file dei trimestri indicati e chiarire il criterio di attribuzione della provincia.
+Il cubo sarà aggiornato quando i file saranno ripubblicati.
+
 ## Installazione e lettura con Python
 
 ```bash
@@ -98,6 +135,17 @@ MCC dichiara per ogni operazione l'edizione della classificazione ATECO (1991, 2
 È `ND` per le edizioni 1991 e 2002 (operazioni 2012–2021, circa il 4%) e quando Istat indica solo una divisione con più gruppi.
 Sulle imprese presenti in entrambe le edizioni il gruppo convertito coincide con quello poi dichiarato in ATECO 2025 in circa 9 casi su 10.
 La conversione è una stima per le serie storiche, non il codice che l'impresa avrebbe dichiarato.
+
+| Edizione dichiarata | Operazioni | Anni | con `div2` | con `gruppo25` |
+| :--- | ---: | :--- | ---: | ---: |
+| ATECO 1991 | 852 | 2012–2021 | 0% | 0% |
+| ATECO 2002 | 176.483 | 2012–2021 | 75,5% | 0% |
+| ATECO 2007 | 4.226.714 | 2012–2026 | 100% | 99,6% |
+| ATECO 2025 | 161.967 | 2026 | 90,7% | 99,8% |
+
+**In parole semplici:** quasi tutte le operazioni sono classificate in ATECO 2007 e ricevono sia la divisione 2007 sia il gruppo 2025; quelle in ATECO 1991 e 2002 non hanno una conversione ufficiale verso il 2025.
+
+La colonna «Anno di riferimento della classificazione ATECO» dei microdati non è l'anno della delibera: indica l'edizione in cui è espresso il codice. L'anno del cubo deriva sempre dalla data di delibera.
 
 ```python
 by_group = con.sql("""
