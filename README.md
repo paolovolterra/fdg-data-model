@@ -59,9 +59,6 @@ Esito:
 - **Province attribuite diversamente**, non operazioni mancanti: Lecco +329 e Cremona −362 nel 2020; Forlì-Cesena +718 e Rimini −786 nel 2021.
 - **Importi.** Dal secondo trimestre gli importi del cubo superano quelli delle relazioni dello 0,3–1%, con uno scarto che cresce nel corso dell'anno; una lettura possibile, non verificata, è che i cumulati MCC incorporino riduzioni successive alla delibera.
 
-Le differenze sono state segnalate a MCC il 10 dicembre 2026, con la richiesta di confermare la seduta del 17/06/2022, verificare i file dei trimestri indicati e chiarire il criterio di attribuzione della provincia.
-Il cubo sarà aggiornato quando i file saranno ripubblicati.
-
 ## Installazione e lettura con Python
 
 ```bash
