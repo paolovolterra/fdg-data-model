@@ -9,7 +9,8 @@ I file pubblici non contengono nomi delle imprese o codici fiscali.
 
 **[Scarica il cubo](https://raw.githubusercontent.com/paolovolterra/fdg-data-model/main/data/fdg_cube.parquet)** · [Imprese distinte](https://raw.githubusercontent.com/paolovolterra/fdg-data-model/main/data/imprese_distinte.parquet) · [Metadati e checksum](data/metadata.json) · [Schema semantico](data/schema.json) · [Verifiche](data/validation.json)
 
-Il [deposito Zenodo di giugno 2026](https://doi.org/10.5281/zenodo.20751840) conserva una versione storica diversa.
+La stessa versione 2.1.0, con la documentazione in italiano e in inglese (PDF), è depositata su [Zenodo](https://doi.org/10.5281/zenodo.25025079) (DOI 10.5281/zenodo.25025079; DOI di tutte le versioni [10.5281/zenodo.20751283](https://doi.org/10.5281/zenodo.20751283)).
+Il deposito di giugno 2026 ([10.5281/zenodo.20751840](https://doi.org/10.5281/zenodo.20751840)) conserva la prima versione, con un modello diverso.
 Le revisioni GitHub includono correzioni dei dati, maggiore copertura, raccordi ATECO e un nuovo schema delle misure.
 
 ## Un primo sguardo
@@ -238,10 +239,10 @@ Acquisizione e normalizzazione dei microdati aperti [MCC](https://www.fondidigar
 
 ## Documentazione e citazione
 
-La documentazione storica italiana e inglese è disponibile nel [deposito Zenodo di giugno](https://zenodo.org/records/20751840).
-Per lo schema attuale usare questo README, i [metadati](data/metadata.json) e lo [schema semantico](data/schema.json).
+La documentazione della versione 2.1.0, in italiano e in inglese, è nel [deposito Zenodo del 10 dicembre 2026](https://zenodo.org/records/25025079); la prima versione resta nel [deposito di giugno](https://zenodo.org/records/20751840).
+Per lo schema usare anche questo README, i [metadati](data/metadata.json) e lo [schema semantico](data/schema.json).
 
-> Volterra, Paolo (2026). *Data Model for the Italian SME Guarantee Fund (FdG): OLAP Analytical Cube from Open Microdata (2012–2026).* Zenodo. https://doi.org/10.5281/zenodo.20751840
+> Volterra, Paolo (2026). *Data Model for the Italian SME Guarantee Fund (FdG): OLAP Analytical Cube from Open Microdata (2012–2026).* Versione 2.1.0. Zenodo. https://doi.org/10.5281/zenodo.25025079
 
-Per il dataset aggiornato indicare anche schema 2.1.0, URL del repository e revisione Git utilizzata.
+Per citare tutte le versioni usare il DOI 10.5281/zenodo.20751283; per i dati presi da GitHub indicare anche l'URL del repository e la revisione Git utilizzata.
 Il deposito Zenodo dichiara la licenza **CC BY 4.0**.
