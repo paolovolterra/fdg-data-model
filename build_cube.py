@@ -16,6 +16,9 @@ def main():
     parser.add_argument('--gruppi', default=str(Path(__file__).resolve().parent/'data/gruppi_ateco_validi.csv'),
                         help='CSV edizione,gruppo with the valid 3-digit groups of each ATECO edition')
     parser.add_argument('--fino-a', help='Last decision date included (YYYY-MM-DD), to leave out a partial month')
+    parser.add_argument('--escludi-copia', action='append', default=[], metavar='GIORNO=ORIGINALE',
+                        help='Drop the rows of a decision date that the source repeats from another date '
+                             '(YYYY-MM-DD=YYYY-MM-DD); refused unless at least 99%% of its rows match the original')
     args = parser.parse_args()
     dest = Path(args.output)
     distinct = Path(args.distinct_output) if args.distinct_output else dest.with_name(dest.stem+'_imprese_distinte.parquet')
@@ -32,6 +35,19 @@ def main():
         import datetime
         datetime.date.fromisoformat(args.fino_a)
         raw=raw.filter(f"delibera < DATE '{args.fino_a}' + INTERVAL 1 DAY")
+    for coppia in args.escludi_copia:
+        import datetime
+        copia, originale = (datetime.date.fromisoformat(x) for x in coppia.split('='))
+        raw.create_view('fonte', replace=True)
+        campi = ','.join(f'"{c}"' for c in raw.columns if c != 'delibera')
+        giorno = lambda g: f"SELECT {campi} FROM fonte WHERE CAST(delibera AS DATE) = DATE '{g}'"
+        n = con.sql(f"SELECT COUNT(*) FROM ({giorno(copia)})").fetchone()[0]
+        # Multiset comparison on every field except the date: a corrected source file must not be dropped.
+        uguali = con.sql(f"SELECT COUNT(*) FROM (({giorno(copia)}) INTERSECT ALL ({giorno(originale)}))").fetchone()[0]
+        if n == 0 or uguali < 0.99*n:
+            parser.error(f'{copia} is not a copy of {originale}: {uguali} of {n} rows match; source changed, remove the option')
+        raw = raw.filter(f"delibera IS NULL OR CAST(delibera AS DATE) <> DATE '{copia}'")
+        print(f'Excluded {n} rows dated {copia}: {uguali} match {originale} in every other field')
     raw.create_view('raw')
     con.read_csv(args.raccordo, dtype={'codice_2022':'VARCHAR','codice_2025':'VARCHAR','gruppo_2025':'VARCHAR'}).create_view('raccordo25')
     con.read_csv(args.gruppi, dtype={'edizione':'VARCHAR','gruppo':'VARCHAR'}).create_view('gruppi_validi')

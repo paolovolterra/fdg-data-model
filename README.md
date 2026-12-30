@@ -1,24 +1,23 @@
 # Fondo di Garanzia per le PMI — modello OLAP
 
 Un dataset aggregato per esplorare le operazioni deliberate del Fondo di Garanzia per le PMI, gestito da Mediocredito Centrale (MCC).
-La versione **2.1.0 del 9 dicembre 2026** conserva le componenti necessarie per riaggregare correttamente importi, medie e coperture e aggiunge il settore a 3 cifre, sia nella classificazione dichiarata dalla fonte sia convertito in ATECO 2025.
+La versione **2.2.0** conserva le componenti necessarie per riaggregare correttamente importi, medie e coperture e aggiunge il settore a 3 cifre, sia nella classificazione dichiarata dalla fonte sia convertito in ATECO 2025.
 
-**Copertura:** 28 giugno 2012 – 27 novembre 2026; **4.566.016 operazioni**, **889.070 celle**, dieci chiavi di raggruppamento.
+**Copertura:** 28 giugno 2012 – 29 dicembre 2026, ultima seduta dell’anno; **4.589.161 operazioni**, **893.577 celle**, dieci chiavi di raggruppamento.
 Il cubo pesa circa **14,1 MB**; il file separato dei conteggi distinti pesa circa **16 kB**.
+La seduta del 17 giugno 2022 è assente nei microdati della fonte: una [ricostruzione parziale](#la-seduta-del-17-giugno-2022) è distribuita in una tabella separata.
 I file pubblici non contengono nomi delle imprese o codici fiscali.
 
 **[Scarica il cubo](https://raw.githubusercontent.com/paolovolterra/fdg-data-model/main/data/fdg_cube.parquet)** · [Imprese distinte](https://raw.githubusercontent.com/paolovolterra/fdg-data-model/main/data/imprese_distinte.parquet) · [Metadati e checksum](data/metadata.json) · [Schema semantico](data/schema.json) · [Verifiche](data/validation.json)
 
-La stessa versione, con la documentazione in italiano e in inglese (PDF), è depositata su [Zenodo](https://doi.org/10.5281/zenodo.25036133) (versione 2.1.1, DOI 10.5281/zenodo.25036133; DOI di tutte le versioni [10.5281/zenodo.20751283](https://doi.org/10.5281/zenodo.20751283)).
-Il deposito di giugno 2026 ([10.5281/zenodo.20751840](https://doi.org/10.5281/zenodo.20751840)) conserva la prima versione, con un modello diverso.
-Le revisioni GitHub includono correzioni dei dati, maggiore copertura, raccordi ATECO e un nuovo schema delle misure.
+La stessa versione, con la documentazione in italiano e in inglese (PDF), è depositata su [Zenodo](https://doi.org/10.5281/zenodo.20751283); il DOI 10.5281/zenodo.20751283 porta sempre alla versione più recente e da lì alle precedenti.
 
 ## Un primo sguardo
 
 ![Operazioni deliberate per anno](assets/operazioni_annuali.png)
 
 **In parole semplici:** sono operazioni deliberate, non imprese uniche o credito effettivamente erogato.
-Il 2012 parte dal 28 giugno e il 2026 termina il 27 novembre: gli estremi sono anni incompleti.
+Il 2012 parte dal 28 giugno ed è incompleto; il 2022 non comprende la seduta del 17 giugno.
 
 ![Edizioni ATECO di origine](assets/edizioni_ateco.png)
 
@@ -34,7 +33,7 @@ Il cubo è confrontato con tre pubblicazioni MCC: le relazioni trimestrali (oper
 | 2019 | 124.954 | 121.930 | −3.024 | verifica in corso |
 | 2020 | 1.585.344 | 1.578.025 | −7.319 | verifica in corso |
 | 2021 | 999.064 | 992.475 | −6.589 | verifica in corso |
-| 2022 | 283.056 | 279.743 | −3.313 | causa individuata: seduta del 17/06/2022 |
+| 2022 | 283.056 | 277.515 | −5.541 | causa individuata: seduta del 17/06/2022 assente |
 | 2023 | 235.893 | 235.905 | +12 | quadra |
 | 2024 | 228.909 | 228.909 | 0 | quadra |
 | 2025 | 247.808 | 247.808 | 0 | quadra |
@@ -53,11 +52,44 @@ La dimensione d'impresa non è nei microdati aperti e non si può confrontare.
 
 Esito:
 
-- **2022.** La differenza dell'anno sta tutta nel secondo trimestre ed è spiegata da una sola seduta: il 17/06/2022 MCC indica 5.544 operazioni deliberate, il file `2022-M06` ne contiene 2.228 (−3.316). La parte presente sottorappresenta Toscana e controgaranzia; ne derivano −438 operazioni in Toscana e −3,4% di operazioni «Lettera M» fino a 30 mila euro. Nella stessa finestra la seduta del 3/06/2022 ha −102 operazioni.
+- **2022.** La differenza corrisponde alla seduta del 17/06/2022: 5.544 operazioni deliberate secondo MCC, assenti nei microdati (vedi [sotto](#la-seduta-del-17-giugno-2022)). Nella stessa finestra la seduta del 3/06/2022 ha −102 operazioni.
 - **2019–2021.** Le differenze si concentrano in alcuni trimestri: 2019 T1 (−1.802) e T4 (−1.232); 2020 T2 (−480), T3 (−2.691) e T4 (−4.152); 2021 T1 (−924) e T3 (−5.707). Dentro ciascun trimestre sono in gran parte proporzionali per regione, provincia, procedura e settore. Il numero di operazioni per seduta di questi periodi non è disponibile, quindi le sedute interessate non sono ancora individuate.
 - **Gruppi in verifica**, con più operazioni mancanti di quante ne mancherebbero in proporzione: Campania 2020 (−1.066; Salerno −668) e 2021 (−609); Piemonte 2020 (−769; Cuneo −454); provincia di Milano 2020 (−697); Sicilia 2021 (−529); Toscana, controgaranzia 2021 (−125).
 - **Province attribuite diversamente**, non operazioni mancanti: Lecco +329 e Cremona −362 nel 2020; Forlì-Cesena +718 e Rimini −786 nel 2021.
 - **Importi.** Dal secondo trimestre gli importi del cubo superano quelli delle relazioni dello 0,3–1%, con uno scarto che cresce nel corso dell'anno; una lettura possibile, non verificata, è che i cumulati MCC incorporino riduzioni successive alla delibera.
+
+## La seduta del 17 giugno 2022
+
+**Che cosa non va nella fonte.** Nel file MCC di giugno 2022 le 2.228 righe con data di delibera 17/06/2022 ripetono la seduta del 7/06/2022: 2.219 coincidono in tutti i campi tranne la data, le altre 9 differiscono solo nell'importo del finanziamento.
+Le operazioni realmente deliberate il 17 giugno (5.544 secondo la pagina MCC delle sedute) non ci sono.
+
+**Che cosa fa il cubo.** `data/fdg_cube.parquet` esclude la copia (2.228 operazioni, 309,6 milioni di euro di garantito), che contava due volte la seduta del 7 giugno.
+Il cubo non contiene quindi operazioni del 17 giugno 2022: il 2022 e il suo secondo trimestre sono sottostimati di circa 5.500 operazioni.
+
+**Ricostruzione parziale.** `data/seduta_20220617_ricostruita.parquet` raccoglie **3.973 operazioni, il 71,7% delle 5.544 dichiarate**, da due fonti pubbliche: il Registro nazionale degli aiuti (RNA, concedente Mediocredito Centrale) e l'elenco MCC delle operazioni con controgaranzia CDP-FEI-EGF al 31/12/2022.
+
+| `fonte` | Operazioni |
+| :--- | ---: |
+| Presenti in RNA e nell'elenco EGF | 1.213 |
+| Solo RNA | 1.929 |
+| Solo elenco EGF | 831 |
+| **Totale ricostruito** | **3.973** |
+| Non ricostruite | 1.571 |
+
+**In parole semplici:** è una parte della seduta, non la seduta intera; va usata per capire che cosa manca, non per sostituire il dato ufficiale.
+
+Avvertenze:
+
+- **La tabella è separata e non è sommata nel cubo**, perché viene da fonti diverse e non ha tutti i campi.
+- `intervento`, `processo` e `ng` non sono disponibili (`ND`); la regione è nota per il 78,1% delle operazioni, `gruppo25` solo per quelle con codice ATECO a sei cifre.
+- **Gli importi sono parziali:** il finanziamento è noto per 3.139 operazioni (599,9 milioni di euro), il garantito per 1.078 (111,8 milioni). Non si sommano fra loro e non rappresentano il totale della seduta. I contatori sono `n_finanziamenti_validi` e `n_garantiti_validi`.
+- In RNA l'importo è letto come finanziamento per gli aiuti notificati Covid e come garantito per de minimis ed esenzione. È una regola ricavata dalle sedute vicine, dove l'importo coincide a meno di 1 euro in circa 85 casi su 100 per i primi e 90 su 100 per i de minimis.
+- L'abbinamento fra le due fonti usa impresa, giorno e importo. Applicato alle sedute del 10, 14, 21 e 24 giugno 2022 ritrova il 95–97% delle operazioni dei microdati.
+
+```python
+seduta = pd.read_parquet("data/seduta_20220617_ricostruita.parquet")
+print(seduta.groupby("fonte")["n_operazioni"].sum())
+```
 
 ## Installazione e lettura con Python
 
@@ -137,8 +169,8 @@ La conversione è una stima per le serie storiche, non il codice che l'impresa a
 | :--- | ---: | :--- | ---: | ---: |
 | ATECO 1991 | 852 | 2012–2021 | 0% | 0% |
 | ATECO 2002 | 176.483 | 2012–2021 | 75,5% | 0% |
-| ATECO 2007 | 4.226.714 | 2012–2026 | 100% | 99,6% |
-| ATECO 2025 | 161.967 | 2026 | 90,7% | 99,8% |
+| ATECO 2007 | 4.224.486 | 2012–2026 | 100% | 99,6% |
+| ATECO 2025 | 187.340 | 2026 | 90,7% | 99,7% |
 
 **In parole semplici:** quasi tutte le operazioni sono classificate in ATECO 2007 e ricevono sia la divisione 2007 sia il gruppo 2025; quelle in ATECO 1991 e 2002 non hanno una conversione ufficiale verso il 2025.
 
@@ -225,7 +257,7 @@ Questo cubo **non permette di ricostruire quantili esatti** dei microdati: somme
 I quantili calcolati sulle medie delle celle descriverebbero le celle, non le operazioni originarie.
 
 Per quantili esatti sotto filtri arbitrari servono i valori di dettaglio; per stime riaggregabili servono istogrammi o strutture statistiche combinabili, con errore e metodo dichiarati.
-Nessuno di questi supporti è incluso nella versione 2.1.0.
+Nessuno di questi supporti è incluso.
 
 ## Evoluzione delle versioni e migrazione
 
@@ -242,8 +274,8 @@ La versione **2.0.0 del 5 dicembre** mantiene le celle e le operazioni ma sostit
 | `copertura_media` memorizzata | `SUM(somma_rapporti) / SUM(n_rapporti_validi)` |
 | `n_imprese` entro la cella | `n_imprese_cella`; conteggi di livello nel file separato |
 
-La versione **2.1.0 del 9 dicembre** lascia invariate misure e operazioni e aggiunge le chiavi `gruppo` e `gruppo25`, le tabelle `data/raccordo_ateco2022_2025.csv` e `data/gruppi_ateco_validi.csv`, il livello `anno_gruppo25` dei distinti e l'opzione `--fino-a` del builder; le celle passano da 534.125 a 888.787.
-Il **10 dicembre 2026** il cubo 2.1.0 è ricostruito sull'archivio riacquisito: le righe con ragioni sociali contenenti virgole e virgolette, prima scartate, sono recuperate (+7.457 operazioni, quasi tutte 2020–2021) e le celle diventano 889.070.
+La versione **2.1** aggiunge le chiavi `gruppo` e `gruppo25`, le tabelle ATECO in `data/` e il livello `anno_gruppo25` dei distinti; le misure non cambiano.
+La versione **2.2.0** copre tutto il 2026, esclude la copia datata 17/06/2022 e aggiunge la tabella della seduta ricostruita; chiavi e misure del cubo sono quelle della 2.1 (`schema_version` 2.1.0).
 Le query 2.0.0 restano valide: sommando su `gruppo` e `gruppo25` si ottengono gli stessi totali.
 
 **In parole semplici:** dalla 2.0.0 i nomi delle misure cambiano e gli esempi precedenti vanno adattati.
@@ -251,14 +283,15 @@ Gli importi non sono più arrotondati a migliaia di euro per cella e la media pu
 
 ## Qualità dei dati e verifiche
 
-- La fonte comprende 4.566.080 righe; 64 sono escluse dai filtri per data, regione e importo garantito.
+- La fonte comprende 4.591.453 righe; 2.228 sono escluse perché copia della seduta del 7/06/2022 e 64 dai filtri per data, regione e importo garantito.
 - Dal 2023 il numero di operazioni coincide con le relazioni trimestrali MCC (unica eccezione: +12 al 31/12/2023).
-- **Verifica in corso:** nei file 2019–2022 mancano operazioni rispetto alle relazioni MCC (al 31/12: 2019 −3.024; 2020 −7.319; 2021 −6.589; 2022 −3.313), concentrate in alcuni trimestri (2019 T1 e T4; 2020 T2–T4; 2021 T1 e T3; 2022 T2). Per il 2022 la causa è la seduta del Consiglio di gestione del 17/06/2022: 5.544 operazioni deliberate secondo la pagina MCC, 2.228 nel file 2022-M06.
+- **Verifica in corso:** nei file 2019–2021 mancano operazioni rispetto alle relazioni MCC (al 31/12: 2019 −3.024; 2020 −7.319; 2021 −6.589), concentrate in alcuni trimestri (2019 T1 e T4; 2020 T2–T4; 2021 T1 e T3). Per il 2022 (−5.541) la causa è la seduta del 17/06/2022.
+- Dicembre 2026 contiene tutte e sette le sedute in calendario; nella seduta del 18/12 i microdati hanno 137 operazioni in meno delle 3.913 indicate da MCC, causa non accertata.
 - Gli importi sono stati controllati sull’intero corpus prima della conversione a centesimi interi; le piccole differenze binarie dei DOUBLE non cambiano la precisione della fonte.
 - Conteggi e somme monetarie sono stati confrontati esattamente con i microdati a otto livelli: totale, anno, anno–regione, anno–divisione, anno–edizione, anno–gruppo 2025, anno–edizione–gruppo, anno–regione–gruppo 2025.
 - Le somme dei rapporti sono controllate con tolleranza numerica dichiarata nei [risultati di validazione](data/validation.json).
 - I distinti dei cinque livelli pubblicati sono verificati direttamente sulla fonte.
-- Le 59.345 operazioni senza raccordo univoco restano in `div2='ND'` e nel totale; le 194.548 senza gruppo ATECO 2025 restano in `gruppo25='ND'`.
+- Le 61.708 operazioni senza raccordo univoco restano in `div2='ND'` e nel totale; le 194.618 senza gruppo ATECO 2025 restano in `gruppo25='ND'`.
 - Le quote per divisione ATECO 2025 ottenute da `gruppo25` sono vicine a quelle della relazione MCC al 31 marzo 2026, Tavola 1 (correlazione 0,99), che parte però dal 2000.
 - Le righe identiche già presenti nei dati MCC sono conservate: senza un identificativo di operazione non si applica una deduplicazione arbitraria.
 - Le anomalie dei rapporti e dei finanziamenti restano osservabili nei contatori dedicati; non equivalgono automaticamente a errori accertati della fonte.
@@ -272,22 +305,24 @@ python build_cube.py --help
 python build_cube.py --source '/percorso/FdG/FdG_*.parquet' \
     --output OUT/fdg_cube_nuovo.parquet \
     --distinct-output OUT/imprese_distinte_nuovo.parquet \
-    --fino-a 2026-11-30
+    --fino-a 2026-12-31 \
+    --escludi-copia 2022-06-17=2022-06-07
 ```
 
 Il builder utilizza il modulo `fdg_model.py`, controlla la precisione monetaria e rifiuta output già esistenti.
 La fonte deve essere già normalizzata e contenere almeno `delibera`, `regione`, `ATECO`, `anno`, `ATECO_div07`, `intervento`, `processo`, `impresa`, `CF`, `garantito`, `finanziamento`.
 La colonna sorgente `anno` identifica l’edizione ATECO; `ATECO_div07` contiene il raccordo già verificato alle tavole ISTAT.
 `--raccordo` e `--gruppi` indicano le due tabelle ATECO (predefinite in `data/`); `--fino-a` esclude un mese ancora parziale.
+`--escludi-copia` toglie una seduta che la fonte ripete con un’altra data; il builder si ferma se meno del 99% delle righe coincide, così un file corretto dalla fonte non viene scartato.
 Acquisizione e normalizzazione dei microdati aperti [MCC](https://www.fondidigaranzia.it/) sono prerequisiti esterni al builder.
 `fix_parquet_shift.py` documenta una riparazione storica specifica, non una pipeline completa.
 
 ## Documentazione e citazione
 
-La documentazione della versione 2.1.0, in italiano e in inglese, è nel [deposito Zenodo del 10 dicembre 2026](https://zenodo.org/records/25036133); la prima versione resta nel [deposito di giugno](https://zenodo.org/records/20751840).
+La documentazione, in italiano e in inglese, è nel [deposito Zenodo](https://doi.org/10.5281/zenodo.20751283).
 Per lo schema usare anche questo README, i [metadati](data/metadata.json) e lo [schema semantico](data/schema.json).
 
-> Volterra, Paolo (2026). *Data Model for the Italian SME Guarantee Fund (FdG): OLAP Analytical Cube from Open Microdata (2012–2026).* Versione 2.1.1. Zenodo. https://doi.org/10.5281/zenodo.25036133
+> Volterra, Paolo (2026). *Data Model for the Italian SME Guarantee Fund (FdG): OLAP Analytical Cube from Open Microdata (2012–2026).* Versione 2.2.0. Zenodo. https://doi.org/10.5281/zenodo.20751283
 
-Per citare tutte le versioni usare il DOI 10.5281/zenodo.20751283; per i dati presi da GitHub indicare anche l'URL del repository e la revisione Git utilizzata.
+Il DOI indicato vale per tutte le versioni; per i dati presi da GitHub indicare anche l'URL del repository e la revisione Git utilizzata.
 Il deposito Zenodo dichiara la licenza **CC BY 4.0**.

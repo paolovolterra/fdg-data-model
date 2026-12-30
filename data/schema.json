@@ -149,5 +149,31 @@
  "quantiles": {
   "supported": false,
   "explanation": "Exact medians, quartiles and deciles cannot be recovered from these aggregate components. Quantiles of cell means are not transaction quantiles. Exact queries require source values; approximate rollups require explicitly mergeable sketches or histograms."
+ },
+ "companion_tables": {
+  "seduta_20220617_ricostruita.parquet": {
+   "content": "Partial reconstruction of the 2022-06-17 board meeting (missing in the source); not included in the cube",
+   "keys": [
+    "anno",
+    "trimestre",
+    "regione",
+    "div2",
+    "intervento",
+    "processo",
+    "ng",
+    "edizione_ateco",
+    "gruppo",
+    "gruppo25",
+    "fonte",
+    "procedimento_rna"
+   ],
+   "measures": {
+    "n_operazioni": "additive count",
+    "garantito_cent": "partial sum, see n_garantiti_validi",
+    "n_garantiti_validi": "operations with known guaranteed amount",
+    "finanziamento_cent": "partial sum, see n_finanziamenti_validi",
+    "n_finanziamenti_validi": "operations with known loan amount"
+   }
+  }
  }
 }

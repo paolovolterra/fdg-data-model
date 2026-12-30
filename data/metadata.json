@@ -1,7 +1,8 @@
 {
+  "release_version": "2.2.0",
   "schema_version": "2.1.0",
-  "cells": 889070,
-  "operations": 4566016,
+  "cells": 893577,
+  "operations": 4589161,
   "dimensions": [
     "anno",
     "trimestre",
@@ -37,20 +38,20 @@
     "n_rapporti_superiori_uno",
     "n_finanziamenti_nonpositivi"
   ],
-  "sha256": "2b89267edc21369687223586f2a5944085e030c0f508dfd65ed0970bd4b829f2",
-  "size_bytes": 14063645,
-  "distinct_sha256": "9b631ed7817d2fcd6f3dc9f7fb4688870d47ca862133c41687ae637ff2109114",
-  "distinct_rows": 5215,
-  "distinct_size_bytes": 16224,
-  "source_files": 114,
+  "sha256": "5d97b75e15c47282b447422fa62c784c803297945831d3da433444b07def21a9",
+  "size_bytes": 14137920,
+  "distinct_sha256": "a48a0eba7b00cc56686cfc82b6614d96bf85b8a85caf4a724190fd10bb5c23cc",
+  "distinct_rows": 5218,
+  "distinct_size_bytes": 16242,
+  "source_files": 115,
   "data_file": "fdg_cube.parquet",
   "distinct_file": "imprese_distinte.parquet",
   "source": "Mediocredito Centrale, open microdata of the Italian SME Guarantee Fund",
   "coverage_start": "2012-06-28",
-  "coverage_end": "2026-11-27",
-  "release_date": "2026-12-09",
+  "coverage_end": "2026-12-29",
+  "release_date": "2026-12-30",
   "classification_target": "div2: ATECO 2007 / update 2022 division; gruppo25: ATECO 2025 group via ISTAT 2026 operational table; gruppo: group in the declared edition",
-  "unmapped_operations": 59345,
+  "unmapped_operations": 61708,
   "semantic_schema": "schema.json",
   "notes": [
     "Amounts are stored as exact integer euro cents after source precision validation.",
@@ -63,10 +64,23 @@
     "Ten grouping keys: 2.0.0 keys plus gruppo (group in the declared edition) and gruppo25 (ATECO 2025 group).",
     "gruppo25 converts ATECO 2007/2022 codes with the ISTAT 2026 representative 2025 code; editions 1991 and 2002 are ND.",
     "gruppo is comparable only within the same edizione_ateco.",
-    "December 2026 is excluded because the source month was still partial.",
-    "Source re-acquired on 2026-12-09: 20 monthly files rebuilt from the CSV files republished by the manager (rows with quotes or extra commas in the company name were previously lost)."
+    "Source re-acquired on 2026-12-09: 20 monthly files rebuilt from the CSV files republished by the manager (rows with quotes or extra commas in the company name were previously lost).",
+    "December 2026 is included up to the 2026-12-29 board meeting, the last of the year.",
+    "Source rows dated 2022-06-17 repeat the 2022-06-07 board meeting and are excluded (2,228 rows, checked by the builder); the true 2022-06-17 meeting (5,544 approved operations according to the manager) is missing from the source."
   ],
   "conversion_table": "raccordo_ateco2022_2025.csv",
   "conversion_table_sha256": "04fbdae661d84b404e7da07b39d85a0bc3a6905a213360fe2b913d3326bcbf45",
-  "unmapped_operations_gruppo25": 194548
+  "unmapped_operations_gruppo25": 194618,
+  "partial_reconstruction_20220617": {
+    "file": "seduta_20220617_ricostruita.parquet",
+    "sha256": "fdb3b7b978d16cc4d8b325cbe9e9fcd346948dd3f7f415caa5b747f257483ee9",
+    "cells": 1984,
+    "operations": 3973,
+    "operations_declared_by_manager": 5544,
+    "sources": [
+      "RNA open data (Mediocredito Centrale as granting body)",
+      "Manager list of operations with CDP-FEI-EGF counter-guarantee, 31/12/2022"
+    ],
+    "note": "Separate table, not included in fdg_cube.parquet. Missing fields are ND; garantito_cent and finanziamento_cent cover only part of the operations (see n_garantiti_validi, n_finanziamenti_validi)."
+  }
 }

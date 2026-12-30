@@ -1,9 +1,9 @@
 {
   "schema_version": "2.1.0",
-  "source_rows": 4566080,
-  "included_rows": 4566016,
+  "source_rows": 4591453,
+  "included_rows": 4589161,
   "excluded_rows": 64,
-  "aggregate_cells": 889070,
+  "aggregate_cells": 893577,
   "rollup_checks": [
     {
       "grain": "totale",
@@ -17,7 +17,7 @@
     },
     {
       "grain": "anno,regione",
-      "groups": 310,
+      "groups": 311,
       "result": "OK"
     },
     {
@@ -32,17 +32,17 @@
     },
     {
       "grain": "anno,gruppo25",
-      "groups": 3690,
+      "groups": 3692,
       "result": "OK"
     },
     {
       "grain": "anno,edizione_ateco,gruppo",
-      "groups": 4965,
+      "groups": 4967,
       "result": "OK"
     },
     {
       "grain": "anno,regione,gruppo25",
-      "groups": 51166,
+      "groups": 51220,
       "result": "OK"
     }
   ],
@@ -57,5 +57,6 @@
   "money_checks": "exact equality in integer cents at all checked grains",
   "ratio_sum_checks": "relative tolerance 1e-12; absolute tolerance 1e-10",
   "identifiers_in_public_files": false,
-  "quantiles_verified": false
+  "quantiles_verified": false,
+  "excluded_duplicate_meeting_rows": 2228
 }
